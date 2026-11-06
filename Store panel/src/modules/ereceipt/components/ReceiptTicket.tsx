@@ -1,0 +1,166 @@
+import { ereceiptImageSrc, type ReceiptPreview } from '@/shared/lib/api'
+
+type Props = {
+  preview: ReceiptPreview | null
+  loading?: boolean
+  maxHeightClass?: string
+  className?: string
+}
+
+/** Qoshida uslubidagi ekran preview — chop bilan bir xil layout */
+export function ReceiptTicket({
+  preview,
+  loading,
+  maxHeightClass = 'max-h-[55vh]',
+  className = '',
+}: Props) {
+  const mm = preview?.paper_width_mm === 58 ? 58 : 80
+  const widthPx = mm === 80 ? 280 : 220
+  const ticket = preview?.ticket
+
+  return (
+    <div className={`flex flex-col items-center ${className}`}>
+      <div
+        className={`${maxHeightClass} overflow-y-auto rounded-sm border border-dashed border-slate-300 bg-slate-100/80 p-3`}
+      >
+        <div
+          className="mx-auto bg-white px-3 py-3 text-[12px] leading-[1.3] text-black shadow-sm ring-1 ring-slate-200"
+          style={{
+            width: widthPx,
+            fontFamily:
+              '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+          }}
+          data-receipt-ticket
+          data-paper-mm={mm}
+        >
+          {loading ? (
+            <p className="py-6 text-center text-slate-500">Yuklanmoqda...</p>
+          ) : !preview || !ticket ? (
+            <p className="py-6 text-center text-slate-500">Chek yo‘q</p>
+          ) : (
+            <>
+              <div className="mb-1 flex justify-between text-[11px] font-bold">
+                <span>{ticket.check_label}</span>
+                <span>{ticket.datetime}</span>
+              </div>
+              {ticket.logo_url ? (
+                <div className="mb-1 flex justify-center">
+                  <img
+                    src={ereceiptImageSrc(ticket.logo_url)}
+                    alt=""
+                    className="object-contain"
+                    style={{
+                      width: `${Math.min(100, Math.max(15, ticket.logo_width_percent || 40))}%`,
+                      maxHeight: 48,
+                    }}
+                  />
+                </div>
+              ) : null}
+              <h1 className="m-0 text-center text-[15px] font-extrabold tracking-wide">
+                {ticket.shop_name}
+              </h1>
+              <p className="m-0 mb-0.5 text-center text-[11px]">
+                Sotuvchi: {ticket.seller_name}
+              </p>
+              {(ticket.header_extra || []).map((t, i) => (
+                <p key={i} className="m-0 text-center text-[11px]">
+                  {t}
+                </p>
+              ))}
+              {ticket.customer_line ? (
+                <p className="m-0 text-left text-[11px]">{ticket.customer_line}</p>
+              ) : null}
+
+              {ticket.show_items ? (
+                <>
+                  <hr className="my-1.5 border-0 border-t border-dashed border-black" />
+                  <table className="w-full border-collapse text-[11px]">
+                    <thead>
+                      <tr className="border-b border-dashed border-black">
+                        <th className="pb-1 text-left font-bold">Mahsulot</th>
+                        <th className="pb-1 text-right font-bold">Soni</th>
+                        <th className="pb-1 text-right font-bold">Narxi</th>
+                        <th className="pb-1 text-right font-bold">Jami</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(ticket.items || []).map((it, i) => (
+                        <tr key={i}>
+                          <td className="py-0.5 pr-1 align-top break-words">{it.name}</td>
+                          <td className="py-0.5 text-right align-top">{it.qty}</td>
+                          <td className="py-0.5 text-right align-top">{it.price}</td>
+                          <td className="py-0.5 text-right align-top font-bold">{it.total}</td>
+                        </tr>
+                      ))}
+                      {!ticket.items?.length ? (
+                        <tr>
+                          <td colSpan={4} className="py-2 text-center text-slate-500">
+                            Mahsulot yo‘q
+                          </td>
+                        </tr>
+                      ) : null}
+                    </tbody>
+                  </table>
+                </>
+              ) : null}
+
+              {ticket.show_totals ? (
+                <>
+                  <hr className="my-1.5 border-0 border-t border-dashed border-black" />
+                  <div className="flex justify-between text-[13px] font-extrabold">
+                    <span>JAMI TO&apos;LOV:</span>
+                    <span>{ticket.total} so&apos;m</span>
+                  </div>
+                  <div className="mt-0.5 flex justify-between text-[11.5px]">
+                    <span>To&apos;lov turi:</span>
+                    <span className="font-bold">{ticket.payment_label}</span>
+                  </div>
+                  {ticket.discount ? (
+                    <div className="flex justify-between text-[11.5px]">
+                      <span>Chegirma:</span>
+                      <span>{ticket.discount} so&apos;m</span>
+                    </div>
+                  ) : null}
+                  {ticket.cash_amount ? (
+                    <div className="flex justify-between text-[11.5px]">
+                      <span>Qabul qilindi:</span>
+                      <span>{ticket.cash_amount} so&apos;m</span>
+                    </div>
+                  ) : null}
+                  {ticket.card_amount ? (
+                    <div className="flex justify-between text-[11.5px]">
+                      <span>Karta:</span>
+                      <span>{ticket.card_amount} so&apos;m</span>
+                    </div>
+                  ) : null}
+                  {ticket.change_amount ? (
+                    <div className="flex justify-between text-[11.5px] font-bold">
+                      <span>Qaytim:</span>
+                      <span>{ticket.change_amount} so&apos;m</span>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
+
+              <hr className="my-1.5 border-0 border-t border-dashed border-black" />
+              <p className="m-0 text-center text-[12px] font-extrabold tracking-wide">
+                {ticket.status_text}
+              </p>
+              {(ticket.footer_lines || []).map((t, i) => (
+                <p key={i} className="m-0 mt-1 text-center text-[11px] font-semibold">
+                  {t}
+                </p>
+              ))}
+              <hr className="mt-2 border-0 border-t-[1.5px] border-dashed border-black" />
+            </>
+          )}
+        </div>
+      </div>
+      {preview ? (
+        <p className="mt-2 text-center text-[11px] text-slate-500">
+          Qoshida dizayn · {mm} mm
+        </p>
+      ) : null}
+    </div>
+  )
+}

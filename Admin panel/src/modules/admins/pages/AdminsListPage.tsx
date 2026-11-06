@@ -1,0 +1,140 @@
+import { useEffect, useState } from 'react'
+import { Pencil, Plus, Trash2, Users } from 'lucide-react'
+import { api, type Admin } from '@/shared/lib/api'
+import { useAuth } from '@/shared/auth/AuthContext'
+import { PageShell } from '@/shared/ui/PageShell'
+import { Box } from '@/shared/ui/Box'
+import { Button } from '@/shared/ui/Button'
+import { AdminFormModal } from '@/modules/admins/components/AdminFormModal'
+import { AdminDeleteModal } from '@/modules/admins/components/AdminDeleteModal'
+
+export function AdminsListPage() {
+  const { admin: me } = useAuth()
+  const [admins, setAdmins] = useState<Admin[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<Admin | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState<Admin | null>(null)
+
+  const load = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      setAdmins(await api.listAdmins())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Yuklash xatosi')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void load()
+  }, [])
+
+  const openCreate = () => {
+    setEditing(null)
+    setFormOpen(true)
+  }
+
+  const openEdit = (item: Admin) => {
+    setEditing(item)
+    setFormOpen(true)
+  }
+
+  const openDelete = (item: Admin) => {
+    setDeleting(item)
+    setDeleteOpen(true)
+  }
+
+  return (
+    <PageShell
+      title="Adminlar"
+      description="CRUD modal orqali: yaratish, tahrirlash, o‘chirish."
+      actions={
+        <Button onClick={openCreate}>
+          <Plus size={16} />
+          Yangi admin
+        </Button>
+      }
+    >
+      <Box title="Ro‘yxat" actions={<Users size={18} className="text-emerald-600" />}>
+        {loading ? <p className="text-sm text-slate-500">Yuklanmoqda...</p> : null}
+        {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+
+        {!loading && !error ? (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 text-slate-500">
+                  <th className="px-2 py-3 font-medium">Ism</th>
+                  <th className="px-2 py-3 font-medium">Telefon</th>
+                  <th className="px-2 py-3 font-medium">Username</th>
+                  <th className="px-2 py-3 font-medium">Amallar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {admins.map((item) => (
+                  <tr key={item.id} className="border-b border-slate-50 last:border-0">
+                    <td className="px-2 py-3 font-medium text-slate-800">
+                      {item.name}
+                      {item.id === me?.id ? (
+                        <span className="ml-2 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] text-teal-700">
+                          siz
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="px-2 py-3 text-slate-600">{item.phone}</td>
+                    <td className="px-2 py-3 text-slate-600">@{item.username}</td>
+                    <td className="px-2 py-3">
+                      <div className="flex gap-2">
+                        <Button
+                          variant="secondary"
+                          className="!px-3 !py-2"
+                          onClick={() => openEdit(item)}
+                        >
+                          <Pencil size={14} />
+                        </Button>
+                        <Button
+                          variant="danger"
+                          className="!px-3 !py-2"
+                          disabled={item.id === me?.id}
+                          onClick={() => openDelete(item)}
+                        >
+                          <Trash2 size={14} />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {admins.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500">
+                Hali admin yo‘q. «Yangi admin» tugmasini bosing yoki{' '}
+                <code className="rounded bg-slate-100 px-1">python run.py create-admin</code>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </Box>
+
+      <AdminFormModal
+        open={formOpen}
+        admin={editing}
+        onClose={() => setFormOpen(false)}
+        onSaved={() => void load()}
+      />
+
+      <AdminDeleteModal
+        open={deleteOpen}
+        admin={deleting}
+        onClose={() => setDeleteOpen(false)}
+        onDeleted={() => void load()}
+      />
+    </PageShell>
+  )
+}

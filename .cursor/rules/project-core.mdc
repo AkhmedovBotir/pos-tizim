@@ -1,0 +1,15 @@
+---
+description: POS System core architecture and conventions
+alwaysApply: true
+---
+
+# POS System — Core
+
+- Monorepo: `admin-panel/` (platform), `store-panel/` (do‘kon), `backend/` (mikroservislar).
+- Admin Panel do‘konga modul ruxsatini beradi; Store Panel faqat ochiq modullarni ko‘rsatadi.
+- Frontend panellar: **modular monolith** (`src/modules/*`, `src/shared/*`, `src/app/*`).
+- Backend: **microservices** (FastAPI + PostgreSQL), kirish `gateway` orqali.
+- Bir frontend kod: React Web + Electron + Capacitor. Platform aniqlash: `shared/lib/platform.ts`.
+- UI: Tailwind CSS v4, Framer Motion, `lucide-react` + `react-icons`.
+- Til: UI matnlari o‘zbekcha; kod identifikatorlari inglizcha.
+- Maxfiy ma’lumotlarni commit qilmang (`.env`, parollar, JWT secret).

@@ -1,0 +1,1 @@
+"""Do‘kon xodimlari CRUD."""

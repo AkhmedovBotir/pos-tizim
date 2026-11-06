@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+*.db
+services/auth-service/auth.db
+.pytest_cache/
+scripts/sql/catalog_products_data.csv
+scripts/sql/catalog_products_data.meta.txt
+scripts/sql/*.tsv
+services/catalog-service/media/

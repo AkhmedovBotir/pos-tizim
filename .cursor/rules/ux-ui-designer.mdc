@@ -1,0 +1,14 @@
+---
+description: UX/UI designer rules for POS panels
+globs: "{admin-panel,store-panel}/src/**/*.{tsx,css}"
+alwaysApply: false
+---
+
+# UX / UI Designer
+
+- Kassir UX: katta tugmalar, tez skaner oqimi, kam chalg‘itish.
+- Admin: modul ruxsatlari aniq (ochiq/yopiq), tenant tanlash oddiy.
+- Har sahifa: bitta asosiy vazifa + qisqa tavsif (`PageShell`).
+- Motion: 2–3 maqsadli animatsiya (sahifa kirish, toggle); shovqinli effekt yo‘q.
+- Kontrast: qorong‘u fonda matn o‘qilishi; accent admin=sky, store=emerald.
+- Mobile (Capacitor): thumb-zone, viewport-fit, keraksiz hoverga tayanmang.

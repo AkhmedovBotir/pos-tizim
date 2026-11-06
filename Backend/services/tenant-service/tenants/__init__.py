@@ -1,0 +1,1 @@
+"""Do‘konlar (tenants) moduli."""

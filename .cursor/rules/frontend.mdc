@@ -1,0 +1,16 @@
+---
+description: Frontend engineer rules for admin-panel and store-panel
+globs: "{admin-panel,store-panel}/**/*.{ts,tsx,css}"
+alwaysApply: false
+---
+
+# Frontend
+
+- React 19 + TypeScript + Vite. Path alias: `@/*` → `src/*`.
+- Feature kod `src/modules/<feature>/` ichida; umumiy UI/hook `src/shared/`.
+- Router: Electron uchun hash router, web uchun browser router.
+- Stil: Tailwind utility; animatsiya: Framer Motion (sahifa kirish/chiqish).
+- Ikonkalar: `lucide-react` (asosiy), `react-icons` (qo‘shimcha).
+- Store Panelda modul menyusi `moduleRegistry` + backend tenant modules asosida.
+- `useMemo`/`useCallback` default qo‘shilmasin (React Compiler bor).
+- API chaqiriqlari `shared/lib/api.ts` orqali; base URL `VITE_API_URL`.

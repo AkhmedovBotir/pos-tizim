@@ -1,0 +1,14 @@
+---
+description: Mobile (Capacitor) and desktop (Electron) rules
+globs: "{admin-panel,store-panel}/{electron,capacitor.config.ts,src/shared/lib/platform.ts}/**"
+alwaysApply: false
+---
+
+# Mobile / Desktop Dev
+
+- Bir React kod bazasi; shell: Electron (desktop) + Capacitor (Android/iOS).
+- `base: './'` Vite da — Electron `file://` uchun majburiy.
+- Capacitor: `webDir: dist`, o‘zgarishdan keyin `npm run cap:sync`.
+- Native API lar (`Haptics`, `StatusBar`) faqat Capacitor da; web da no-op/guard.
+- Offline (modul 20) keyinroq: mahalliy navbat + sync; hozir online-first.
+- Store kassa UX planshetda landscape ni hisobga olsin.

@@ -1,0 +1,13 @@
+---
+description: Full-stack developer rules spanning panels and backend
+alwaysApply: false
+---
+
+# Full Stack
+
+- Yangi modul: (1) PDF ID, (2) tenant-service ruxsat, (3) store `moduleRegistry`, (4) UI modul, (5) backend servis/endpoint.
+- Admin ochadi → Tenant API → Store menyu. Bu zanjirni buzmang.
+- Kontrakt: frontend TypeScript tip ↔ backend Pydantic schema nomlari mos.
+- Lokal ish: panels `npm run dev`, backend gateway `:8000` + kerakli servislar.
+- Docker: `backend/docker-compose.yml` PostgreSQL + DB lar.
+- O‘zgarish kichik va tekshirilgan bo‘lsin; README ni stack/oqim o‘zgaganda yangilang.

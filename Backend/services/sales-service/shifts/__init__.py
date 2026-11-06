@@ -1,0 +1,1 @@
+"""Smena boshqaruvi (05)."""

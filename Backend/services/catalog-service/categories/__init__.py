@@ -1,0 +1,1 @@
+"""Platform kategoriya / subkategoriya CRUD."""

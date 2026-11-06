@@ -1,0 +1,15 @@
+---
+description: Backend engineer rules for FastAPI microservices
+globs: "backend/**/*.py"
+alwaysApply: false
+---
+
+# Backend
+
+- Stack: Python 3 + FastAPI + PostgreSQL/SQLite.
+- Ishga tushirish: `python run.py auth` / `python run.py gateway` (Node.js/npm yo‘q).
+- Har servis mustaqil: `gateway`, `auth`, `tenant`, `catalog`, `inventory`, `sales`.
+- Feature papkalar: masalan `admins/`, `auth/` — `app/` wrapper ishlatilmasin.
+- Portlar: gateway 8000, auth 8001, tenant 8002, catalog 8003, inventory 8004, sales 8005.
+- Modul ruxsatlari faqat `tenant-service` da saqlanadi va boshqariladi.
+- Pydantic validatsiya; secretlar environment orqali.

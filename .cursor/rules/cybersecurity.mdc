@@ -1,0 +1,14 @@
+---
+description: Cybersecurity rules for POS System
+alwaysApply: false
+---
+
+# Cybersecurity
+
+- Auth: JWT + qisqa TTL; refresh alohida; secretlarni repo ga qo‘ymang.
+- Electron: `contextIsolation: true`, `nodeIntegration: false`, preload orqali bridge.
+- XSS: foydalanuvchi matnini `dangerouslySetInnerHTML` bilan render qilmang.
+- CSRF/CORS: production da `allow_origins=["*"]` bo‘lmasin.
+- Rollar: platform admin ≠ store admin ≠ kassir. Tenant isolation majburiy.
+- Audit: bekor savdo, chegirma, kassa ochilishi loglanishi kerak (modul 14).
+- Hech qachon exploit/PoC yozilmasin; faqat himoya va hardening.

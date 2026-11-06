@@ -1,0 +1,13 @@
+---
+description: QA / tester rules for POS System
+globs: "**/*.{test,spec}.{ts,tsx,py}"
+alwaysApply: false
+---
+
+# Tester / QA
+
+- Har bir o‘zgarish uchun: web build, (mumkin bo‘lsa) Electron ochilishi, API health.
+- Modul ruxsatlari: Admin ochsa Store da ko‘rinsin; yopsa Guard bloklasin.
+- To‘lov, qarz, ombor kabi kritik oqimlarda regressiya checklist yozing.
+- API: 200/4xx/5xx holatlari, CORS, gateway proxy xatoliklari.
+- Bug report: qadamlar, kutilgan/haqiqiy natija, panel (admin/store), platform (web/electron/mobile).
