@@ -15,6 +15,10 @@ class Tenant(Base):
     __tablename__ = "tenants"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    # Qisqa ochiq do‘kon ID (Agent bot / Sozlamalar) — 6 belgi base36
+    store_code: Mapped[str | None] = mapped_column(
+        String(12), unique=True, index=True, nullable=True
+    )
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     phone: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
     city: Mapped[str] = mapped_column(String(80), nullable=False)

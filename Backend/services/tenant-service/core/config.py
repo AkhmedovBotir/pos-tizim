@@ -60,6 +60,7 @@ class Settings:
     app_name: str = "Tenant Service"
     app_version: str = "0.2.0"
     database_url: str = build_database_url()
+    internal_api_key: str = os.getenv("INTERNAL_API_KEY", "pos-internal-dev-key")
     cors_origins: list[str] = parse_cors_origins(
         os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
     )

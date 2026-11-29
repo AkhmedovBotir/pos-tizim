@@ -9,6 +9,7 @@ from tenants.schemas import (
     BranchSessionOut,
     EmployeeSessionOut,
     ModuleAccessUpdate,
+    StoreCodeLookupOut,
     StoreLoginRequest,
     StoreLoginResponse,
     StoreSessionOut,
@@ -17,6 +18,7 @@ from tenants.schemas import (
     TenantUpdate,
 )
 from tenants.session import StoreSession, effective_modules
+from tenants.store_code import allocate_store_code, ensure_tenant_store_code, normalize_store_code
 
 
 def _branch_session(branch) -> BranchSessionOut:
@@ -57,6 +59,7 @@ class TenantService:
             status=payload.status,
             password_hash=hash_password(payload.password),
             modules=sorted(set(payload.modules)),
+            store_code=allocate_store_code(self.db),
         )
         self.db.add(tenant)
         self.db.commit()
@@ -65,6 +68,25 @@ class TenantService:
 
         BranchService(self.db).ensure_main_branch(tenant)
         return tenant
+
+    def get_by_store_code(self, code: str) -> StoreCodeLookupOut:
+        normalized = normalize_store_code(code)
+        if not normalized:
+            raise HTTPException(status_code=404, detail="Do‘kon topilmadi")
+        tenant = self.db.scalar(select(Tenant).where(Tenant.store_code == normalized))
+        if not tenant:
+            raise HTTPException(status_code=404, detail="Do‘kon topilmadi")
+        if tenant.status == "inactive":
+            raise HTTPException(status_code=403, detail="Do‘kon nofaol")
+        code_out = ensure_tenant_store_code(self.db, tenant)
+        return StoreCodeLookupOut(
+            id=tenant.id,
+            store_code=code_out,
+            name=tenant.name,
+            status=tenant.status,
+            phone=tenant.phone,
+            city=tenant.city,
+        )
 
     def update_tenant(self, tenant_id: int, payload: TenantUpdate) -> Tenant:
         tenant = self.get_tenant(tenant_id)
@@ -164,6 +186,7 @@ class TenantService:
         employee: Employee | None,
         role: str,
     ) -> StoreLoginResponse:
+        ensure_tenant_store_code(self.db, tenant)
         modules = effective_modules(tenant, employee)
         enabled, active, branches = self._branch_context(tenant, modules)
         return StoreLoginResponse(
@@ -185,6 +208,7 @@ class TenantService:
         *,
         requested_branch_id: int | None = None,
     ) -> StoreSessionOut:
+        ensure_tenant_store_code(self.db, session.tenant)
         enabled, active, branches = self._branch_context(
             session.tenant, session.modules, requested_branch_id
         )

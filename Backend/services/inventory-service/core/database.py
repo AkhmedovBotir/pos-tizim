@@ -119,6 +119,7 @@ def migrate_columns() -> None:
 
 
 def init_db() -> None:
+    from agent import models as _agent  # noqa: F401
     from stock import models as _stock  # noqa: F401
     from suppliers import models as _suppliers  # noqa: F401
     from supply import models as _supply  # noqa: F401

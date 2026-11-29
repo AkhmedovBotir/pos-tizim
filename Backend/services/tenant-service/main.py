@@ -10,6 +10,7 @@ from core.config import settings
 from core.database import init_db
 from branches.router import router as branches_router
 from employees.router import router as employees_router
+from tenants.internal_router import router as tenants_internal_router
 from tenants.router import router as tenants_router
 
 app = FastAPI(title=settings.app_name, version=settings.app_version)
@@ -33,6 +34,7 @@ def health() -> dict:
 
 
 app.include_router(tenants_router)
+app.include_router(tenants_internal_router)
 app.include_router(employees_router)
 app.include_router(branches_router)
 

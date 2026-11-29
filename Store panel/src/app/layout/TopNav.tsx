@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { Check, Copy, Keyboard, LogOut, Menu, Wifi, WifiOff } from 'lucide-react'
+import { Keyboard, LogOut, Menu, Wifi, WifiOff } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/shared/auth/AuthContext'
@@ -22,24 +21,11 @@ export function TopNav({
     useAuth()
   const { online, pending } = useOffline()
   const platform = detectPlatform()
-  const [copiedCode, setCopiedCode] = useState(false)
   const title = actor === 'employee' && employee ? employee.name : tenant?.name
   const subtitle =
     actor === 'employee' && employee
       ? `${employee.role_name} · ${employee.phone}`
       : tenant?.phone
-  const storeCode = (tenant?.store_code || '').trim().toUpperCase()
-
-  const copyStoreCode = async () => {
-    if (!storeCode) return
-    try {
-      await navigator.clipboard.writeText(storeCode)
-      setCopiedCode(true)
-      window.setTimeout(() => setCopiedCode(false), 1600)
-    } catch {
-      /* ignore */
-    }
-  }
 
   return (
     <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 md:px-6">
@@ -102,27 +88,6 @@ export function TopNav({
         <ThemeToggle />
 
         <BranchSwitcher />
-
-        {storeCode ? (
-          <button
-            type="button"
-            onClick={() => void copyStoreCode()}
-            title="Do‘kon ID — nusxa olish"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-left shadow-2xs transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:hover:bg-teal-900/40"
-          >
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-teal-700/80 dark:text-teal-300/80">
-              Do‘kon ID
-            </span>
-            <span className="font-mono text-sm font-bold tracking-[0.14em] text-teal-900 dark:text-teal-100">
-              {storeCode}
-            </span>
-            {copiedCode ? (
-              <Check size={14} className="text-teal-600" />
-            ) : (
-              <Copy size={14} className="text-teal-600/80" />
-            )}
-          </button>
-        ) : null}
 
         <div className="hidden text-right md:block">
           <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{title}</p>

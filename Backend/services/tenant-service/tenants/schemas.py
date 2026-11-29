@@ -31,11 +31,21 @@ class TenantUpdate(BaseModel):
 
 class TenantOut(TenantBase):
     id: int
+    store_code: str | None = None
     modules: list[str]
     created_at: datetime
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class StoreCodeLookupOut(BaseModel):
+    id: int
+    store_code: str
+    name: str
+    status: str
+    phone: str | None = None
+    city: str | None = None
 
 
 class ModuleAccessUpdate(BaseModel):

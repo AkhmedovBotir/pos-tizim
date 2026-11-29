@@ -78,6 +78,45 @@ def migrate_columns() -> None:
                 "ADD COLUMN IF NOT EXISTS modules JSONB NOT NULL DEFAULT '[]'::jsonb"
             )
         )
+        conn.execute(
+            text(
+                "ALTER TABLE tenants "
+                "ADD COLUMN IF NOT EXISTS store_code VARCHAR(12)"
+            )
+        )
+        conn.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_tenants_store_code "
+                "ON tenants (store_code) WHERE store_code IS NOT NULL"
+            )
+        )
+
+
+def select_tenants_without_code():
+    from sqlalchemy import or_, select
+
+    from tenants.models import Tenant
+
+    return select(Tenant).where(or_(Tenant.store_code.is_(None), Tenant.store_code == ""))
+
+
+def backfill_store_codes() -> None:
+    """Mavjud do‘konlarga store_code berish."""
+    from tenants.store_code import allocate_store_code
+
+    db = SessionLocal()
+    try:
+        rows = list(db.scalars(select_tenants_without_code()).all())
+        dirty = False
+        for tenant in rows:
+            tenant.store_code = allocate_store_code(db)
+            dirty = True
+        if dirty:
+            db.commit()
+    except Exception:
+        db.rollback()
+    finally:
+        db.close()
 
 
 def init_db() -> None:
@@ -89,6 +128,7 @@ def init_db() -> None:
         ensure_database_exists()
         Base.metadata.create_all(bind=engine)
         migrate_columns()
+        backfill_store_codes()
     except Exception as exc:
         raise RuntimeError(
             "PostgreSQL ga ulanib bo‘lmadi. .env dagi DB_* ni tekshiring "
