@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
 import { AlertTriangle, Package, PackagePlus, Pencil, Search, SlidersHorizontal } from 'lucide-react'
 import { api, stockImageSrc, type StockItem } from '@/shared/lib/api'
@@ -10,6 +11,7 @@ import { Pagination } from '@/shared/ui/Pagination'
 import { AddStockModal } from '@/modules/inventory/components/AddStockModal'
 import { EditStockModal } from '@/modules/inventory/components/EditStockModal'
 import { AdjustStockModal } from '@/modules/inventory/components/AdjustStockModal'
+import { AgentDraftsTab } from '@/modules/inventory/components/AgentDraftsTab'
 
 const MODULE_ID = '03'
 
@@ -19,6 +21,7 @@ function num(value: string | number | null | undefined) {
 }
 
 export function InventoryPage() {
+  const { t } = useTranslation('pages')
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
 
@@ -36,6 +39,7 @@ export function InventoryPage() {
   const [addOpen, setAddOpen] = useState(false)
   const [editItem, setEditItem] = useState<StockItem | null>(null)
   const [adjustItem, setAdjustItem] = useState<StockItem | null>(null)
+  const [tab, setTab] = useState<'stock' | 'bot'>('stock')
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -67,23 +71,55 @@ export function InventoryPage() {
   })
 
   useEffect(() => {
-    if (!allowed) return
+    if (!allowed || tab !== 'stock') return
     void load()
-  }, [allowed, page, pageSize, debouncedQ, lowOnly])
+  }, [allowed, page, pageSize, debouncedQ, lowOnly, tab])
 
   if (!allowed) return <Navigate to="/" replace />
 
   return (
     <PageShell
-      title="Omborxona"
-      description="Bir do‘kon — bir ombor. Qoldiq, sotish narxi va tuzatish."
+      title={t('inventory.title', { defaultValue: 'Omborxona' })}
+      description={t('inventory.description', {
+        defaultValue: 'Bir do‘kon — bir ombor. Qoldiq, sotish narxi va tuzatish.',
+      })}
       actions={
-        <Button onClick={() => setAddOpen(true)}>
-          <PackagePlus size={16} />
-          Mahsulot qo‘shish
-        </Button>
+        tab === 'stock' ? (
+          <Button onClick={() => setAddOpen(true)}>
+            <PackagePlus size={16} />
+            Mahsulot qo‘shish
+          </Button>
+        ) : null
       }
     >
+      <div className="mb-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setTab('stock')}
+          className={`rounded-full px-4 py-1.5 text-sm font-medium ${
+            tab === 'stock'
+              ? 'bg-emerald-600 text-white'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }`}
+        >
+          Qoldiq
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('bot')}
+          className={`rounded-full px-4 py-1.5 text-sm font-medium ${
+            tab === 'bot'
+              ? 'bg-teal-600 text-white'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }`}
+        >
+          Bot kirimlari
+        </button>
+      </div>
+
+      {tab === 'bot' ? <AgentDraftsTab /> : null}
+
+      {tab === 'stock' ? (
       <Box title="Qoldiq">
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <label className="relative min-w-0 sm:min-w-[16rem] flex-1">
@@ -113,7 +149,7 @@ export function InventoryPage() {
           </label>
         </div>
 
-        {loading ? <p className="text-sm text-slate-500">Yuklanmoqda...</p> : null}
+        {loading ? <p className="text-sm text-slate-500">{t('common:loading')}</p> : null}
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
 
         {!loading && !error ? (
@@ -234,6 +270,7 @@ export function InventoryPage() {
           </div>
         ) : null}
       </Box>
+      ) : null}
 
       <AddStockModal open={addOpen} onClose={() => setAddOpen(false)} onSaved={() => void load()} />
       <EditStockModal

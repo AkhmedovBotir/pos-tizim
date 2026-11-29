@@ -78,13 +78,13 @@ Desktop: `npm run electron:dev` · Mobil: `npm run cap:sync`
 
 ## Modul holati (qisqa)
 
-**19/30 tayyor** (batafsil: [`docs/modules-implementation-order.json`](docs/modules-implementation-order.json)).
+**18 done / 2 partial / 7 pending** (27 modul; 09/12/21 retired). Batafsil: [`docs/modules-implementation-order.json`](docs/modules-implementation-order.json).
 
-Tayyor (asosiy): savdo, nasiya, ombor, katalog, smena, xodimlar, hisobot, sodiqlik, ta’minot, moliya, filial, ish haqi, audit, e-chek, qaytarish, motivatsiya, oflayn, yetkazib beruvchi, bron.
+Tayyor: savdo, nasiya, ombor, katalog, smena, xodimlar, hisobot, sodiqlik, moliya, filial, ish haqi, audit, qaytarish, motivatsiya, oflayn, yetkazib beruvchi, Telegram, bron.
 
-Qisman: uskunalar (22 — printer/skaner).
+Qisman: e-chek (15), uskunalar (22).
 
-Qolgan: BNPL, etiketka, mobil kassa, e-commerce, Telegram, dinamik narx, AI (27–30).
+Rejada (store yo‘q): BNPL (16), etiketka (19), dinamik narx (25), AI 27–30.
 
 ## Papkalar
 

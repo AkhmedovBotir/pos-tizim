@@ -6,6 +6,8 @@ import {
   normalizeHotkeyEvent,
   getModuleHotkey,
   isHotkeyMatch,
+  BROWSER_RESERVED_HOTKEYS,
+  cleanHotkey,
 } from '@/shared/lib/posModules'
 
 export type HotkeyToast = {
@@ -51,10 +53,18 @@ export function useModuleHotkeys() {
         return
       }
 
+      // Brauzer rezerv (F5 refresh, Ctrl+R, F11 fullscreen) — hech qachon ushlama
+      const pressed = cleanHotkey(normalizeHotkeyEvent(e) || '')
+      if (pressed && BROWSER_RESERVED_HOTKEYS.has(pressed)) {
+        return
+      }
+
       // Find matching module via layout-independent matcher
       const matchedMod = POS_MODULES.find((m) => {
         const assigned = getModuleHotkey(m.id, moduleHotkeys)
-        return assigned && isHotkeyMatch(assigned, e)
+        if (!assigned) return false
+        if (BROWSER_RESERVED_HOTKEYS.has(cleanHotkey(assigned))) return false
+        return isHotkeyMatch(assigned, e)
       })
 
       if (!matchedMod) return

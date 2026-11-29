@@ -25,12 +25,11 @@ capacitor.config.ts
 
 ```powershell
 cd admin-panel
-copy .env.example .env    # VITE_API_URL=http://localhost:8000
 npm install
-npm run dev               # http://localhost:5173
+npm run dev               # http://localhost:5173 → API https://api.chek24.uz
 ```
 
-Backend kerak: `auth` + `tenant` + `catalog` + `gateway` (kamida). To‘liq: `backend\scripts\run-all-services.ps1`.
+API: `src/shared/lib/config.ts` → `https://api.chek24.uz` (env yo‘q).
 
 Birinchi login (backenddan yaratilgan):
 
@@ -70,7 +69,7 @@ python run.py create-admin "Super Admin" "+998901234567" admin secret123
 
 ## API
 
-Gateway: `VITE_API_URL` (default `http://localhost:8000`)
+Gateway: `https://api.chek24.uz` (`src/shared/lib/config.ts`, env yo‘q)
 
 - Auth: `/auth/login`, `/auth/me`, `/auth/admins`
 - Tenant: `/tenant/tenants`, modul ruxsat

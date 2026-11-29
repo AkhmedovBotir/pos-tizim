@@ -48,12 +48,8 @@ export function ReservationReceiptModal({ reservation, open, onClose }: Props) {
       const res = await printReceipt(preview)
       if (!res.ok) {
         setError(res.detail || 'Chop etib bo‘lmadi')
-      } else if (res.mode === 'backend') {
-        setMsg(`Vertikal chek chop etildi (${res.detail || 'printer'})`)
-      } else if (res.mode === 'electron') {
-        setMsg('Chop buyrug‘i printerga yuborildi')
       } else {
-        setMsg(res.detail || 'Chop oynasi ochildi')
+        setMsg(res.detail || 'Chop buyrug‘i printerga yuborildi')
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chop etishda xatolik yuz berdi')

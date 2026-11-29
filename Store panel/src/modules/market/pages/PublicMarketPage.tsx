@@ -1,13 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
-import { PhoneInput } from '@/shared/ui/PhoneInput'
-import { Image as ImageIcon, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
+import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import {
-  api,
   catalogImageSrc,
-  type PublicMarket,
-  type PublicMarketProduct,
+  fetchPublicMarket,
+  placePublicMarketOrder,
+  type MarketProduct,
+  type MarketPublic,
 } from '@/shared/lib/api'
+import { LanguageSwitcher } from '@/shared/ui/LanguageSwitcher'
+
+type CartLine = {
+  stock_item_id: number
+  name: string
+  sell_price: number
+  qty: number
+  max_qty: number | null
+  image_url: string | null
+}
 
 function money(n: number) {
   return n.toLocaleString('uz-UZ', { maximumFractionDigits: 0 })
@@ -18,60 +29,73 @@ function num(v: string | number | null | undefined) {
   return Number.isNaN(n) ? 0 : n
 }
 
-type CartLine = {
-  stock_item_id: number
-  name: string
-  image_url?: string | null
-  unit_price: number
-  qty: number
-}
-
 export function PublicMarketPage() {
-  const { slug = '' } = useParams()
-  const [market, setMarket] = useState<PublicMarket | null>(null)
+  const { t } = useTranslation('pages')
+  const { slug = '' } = useParams<{ slug: string }>()
+  const [store, setStore] = useState<MarketPublic | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
   const [cart, setCart] = useState<CartLine[]>([])
-  const [cartOpen, setCartOpen] = useState(false)
-  const [name, setName] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [phone, setPhone] = useState('')
   const [note, setNote] = useState('')
-  const [sending, setSending] = useState(false)
-  const [done, setDone] = useState<{ id: number; message: string } | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [success, setSuccess] = useState('')
   const [formError, setFormError] = useState('')
 
   useEffect(() => {
-    if (!slug) return
+    if (!slug) {
+      setError(t('reservations.market.badLink', { defaultValue: 'Havola noto‘g‘ri' }))
+      setLoading(false)
+      return
+    }
+    let alive = true
     setLoading(true)
     setError('')
-    void api
-      .getPublicMarket(slug)
-      .then(setMarket)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Yuklanmadi'))
-      .finally(() => setLoading(false))
-  }, [slug])
+    void fetchPublicMarket(slug)
+      .then((data) => {
+        if (alive) setStore(data)
+      })
+      .catch((err) => {
+        if (alive) setError(err instanceof Error ? err.message : 'Yuklanmadi')
+      })
+      .finally(() => {
+        if (alive) setLoading(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [slug, t])
 
   const products = useMemo(() => {
-    if (!market) return []
+    const list = store?.products || []
     const term = q.trim().toLowerCase()
-    if (!term) return market.products
-    return market.products.filter(
+    if (!term) return list
+    return list.filter(
       (p) =>
         p.name.toLowerCase().includes(term) ||
         (p.barcode || '').toLowerCase().includes(term),
     )
-  }, [market, q])
+  }, [store, q])
 
-  const cartCount = cart.reduce((s, l) => s + l.qty, 0)
-  const cartTotal = cart.reduce((s, l) => s + l.qty * l.unit_price, 0)
+  const cartTotal = cart.reduce((s, l) => s + l.sell_price * l.qty, 0)
+  const cartQty = (id: number) =>
+    cart.find((x) => x.stock_item_id === id)?.qty ?? 0
 
-  const addToCart = (p: PublicMarketProduct) => {
+  function addToCart(p: MarketProduct) {
+    setSuccess('')
+    setFormError('')
+    const price = num(p.sell_price)
+    const maxQty = p.qty != null ? num(p.qty) : null
     setCart((prev) => {
       const existing = prev.find((x) => x.stock_item_id === p.stock_item_id)
       if (existing) {
+        const nextQty = existing.qty + 1
+        if (maxQty != null && nextQty > maxQty) return prev
         return prev.map((x) =>
-          x.stock_item_id === p.stock_item_id ? { ...x, qty: x.qty + 1 } : x,
+          x.stock_item_id === p.stock_item_id ? { ...x, qty: nextQty } : x,
         )
       }
       return [
@@ -79,403 +103,501 @@ export function PublicMarketPage() {
         {
           stock_item_id: p.stock_item_id,
           name: p.name,
-          image_url: p.image_url,
-          unit_price: num(p.sell_price),
+          sell_price: price,
           qty: 1,
+          max_qty: maxQty,
+          image_url: p.image_url,
         },
       ]
     })
-    setCartOpen(true)
   }
 
-  const submit = async () => {
-    if (!slug) return
-    if (!name.trim()) {
-      setFormError('Ismingizni yozing')
+  function setLineQty(id: number, qty: number, product?: MarketProduct) {
+    setSuccess('')
+    setFormError('')
+    setCart((prev) => {
+      const existing = prev.find((x) => x.stock_item_id === id)
+      if (!existing) {
+        if (!product || qty <= 0) return prev
+        const maxQty = product.qty != null ? num(product.qty) : null
+        const qn = maxQty != null ? Math.min(qty, maxQty) : qty
+        if (qn <= 0) return prev
+        return [
+          ...prev,
+          {
+            stock_item_id: product.stock_item_id,
+            name: product.name,
+            sell_price: num(product.sell_price),
+            qty: qn,
+            max_qty: maxQty,
+            image_url: product.image_url,
+          },
+        ]
+      }
+      return prev
+        .map((l) => {
+          if (l.stock_item_id !== id) return l
+          let qn = Math.max(0, qty)
+          if (l.max_qty != null) qn = Math.min(qn, l.max_qty)
+          return { ...l, qty: qn }
+        })
+        .filter((l) => l.qty > 0)
+    })
+  }
+
+  function renderQtyStepper(
+    product: MarketProduct,
+    opts: { dark?: boolean; fullWidth?: boolean } = {},
+  ) {
+    const { dark = false, fullWidth = false } = opts
+    const qty = cartQty(product.stock_item_id)
+    const maxQty = product.qty != null ? num(product.qty) : null
+    const atMax = maxQty != null && qty >= maxQty
+    const btn = dark
+      ? 'inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-zinc-600 bg-zinc-800 text-zinc-100 hover:bg-zinc-700 disabled:opacity-40'
+      : 'inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 disabled:opacity-40'
+    const wrap = fullWidth
+      ? 'mt-3 flex w-full items-center justify-center gap-3'
+      : 'flex items-center gap-2'
+
+    if (qty <= 0) {
+      return (
+        <button
+          type="button"
+          onClick={() => addToCart(product)}
+          className={
+            fullWidth
+              ? 'mt-3 w-full rounded-xl bg-emerald-600 py-2 text-sm font-medium text-white hover:bg-emerald-700'
+              : 'rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700'
+          }
+        >
+          {t('reservations.market.add', {
+            defaultValue: fullWidth ? 'Savatga' : '+',
+          })}
+        </button>
+      )
+    }
+
+    return (
+      <div className={wrap}>
+        <button
+          type="button"
+          aria-label="-"
+          className={btn}
+          onClick={() => setLineQty(product.stock_item_id, qty - 1, product)}
+        >
+          <Minus size={16} strokeWidth={2.5} />
+        </button>
+        <span
+          className={`min-w-8 text-center text-sm font-semibold tabular-nums ${
+            dark ? 'text-zinc-100' : 'text-slate-900'
+          }`}
+        >
+          {qty}
+        </span>
+        <button
+          type="button"
+          aria-label="+"
+          className={btn}
+          disabled={atMax}
+          onClick={() => setLineQty(product.stock_item_id, qty + 1, product)}
+        >
+          <Plus size={16} strokeWidth={2.5} />
+        </button>
+      </div>
+    )
+  }
+
+  async function submitOrder() {
+    setFormError('')
+    setSuccess('')
+    if (!firstName.trim() || !lastName.trim() || !phone.trim()) {
+      setFormError(
+        t('reservations.market.formRequired', {
+          defaultValue: 'Ism, familiya va telefon majburiy',
+        }),
+      )
       return
     }
     if (cart.length === 0) {
-      setFormError('Savat bo‘sh')
+      setFormError(
+        t('reservations.market.cartEmpty', { defaultValue: 'Savat bo‘sh' }),
+      )
       return
     }
-    setSending(true)
-    setFormError('')
+    setSubmitting(true)
     try {
-      const res = await api.placePublicMarketOrder(slug, {
-        customer_name: name.trim(),
-        customer_phone: phone.trim() || null,
+      const res = await placePublicMarketOrder(slug, {
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        customer_phone: phone.trim(),
         note: note.trim() || null,
-        lines: cart.map((l) => ({ stock_item_id: l.stock_item_id, qty: l.qty })),
+        lines: cart.map((l) => ({
+          stock_item_id: l.stock_item_id,
+          qty: l.qty,
+        })),
       })
-      setDone({ id: res.reservation_id, message: res.message })
+      setSuccess(res.message || t('reservations.market.orderOk', { defaultValue: 'Buyurtma yuborildi' }))
       setCart([])
-      setCartOpen(false)
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Buyurtma xatosi')
+      setNote('')
+    } catch (e) {
+      setFormError(e instanceof Error ? e.message : 'Xato')
     } finally {
-      setSending(false)
+      setSubmitting(false)
     }
   }
+
+  const template = (store?.template || 'classic') as string
+  const shellClass =
+    template === 'modern'
+      ? 'min-h-dvh bg-zinc-950 text-zinc-100'
+      : template === 'gallery'
+        ? 'min-h-dvh bg-amber-50/80 text-stone-900'
+        : template === 'minimal'
+          ? 'min-h-dvh bg-white text-slate-900'
+          : template === 'compact'
+            ? 'min-h-dvh bg-slate-100 text-slate-900'
+            : 'min-h-dvh bg-stone-100 text-slate-900'
 
   if (loading) {
     return (
-      <div className="grid min-h-screen place-items-center bg-slate-50 text-slate-600">
-        Yuklanmoqda...
+      <div className={`${shellClass} flex items-center justify-center p-6`}>
+        <p className="text-sm opacity-70">{t('common:loading')}</p>
       </div>
     )
   }
 
-  if (error || !market) {
+  if (error || !store) {
     return (
-      <div className="grid min-h-screen place-items-center bg-slate-50 px-4 text-center">
-        <div>
-          <p className="text-lg font-semibold text-slate-900">Market topilmadi</p>
-          <p className="mt-2 text-sm text-slate-500">{error || 'Link noto‘g‘ri'}</p>
-        </div>
+      <div className={`${shellClass} flex items-center justify-center p-6`}>
+        <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {error || 'Topilmadi'}
+        </p>
       </div>
     )
   }
-
-  const tpl = market.template || 'classic'
 
   return (
-    <div
-      className={
-        tpl === 'modern'
-          ? 'min-h-screen bg-slate-950 text-slate-100'
-          : 'min-h-screen bg-[#f6f7f4] text-slate-900'
-      }
-    >
-      {/* Header */}
+    <div className={shellClass}>
       <header
         className={
-          tpl === 'modern'
-            ? 'border-b border-white/10 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 px-4 py-10 md:px-8'
-            : tpl === 'compact'
-              ? 'border-b border-slate-200 bg-white px-4 py-5 md:px-6'
-              : 'border-b border-emerald-100 bg-white px-4 py-8 md:px-8'
+          template === 'modern'
+            ? 'border-b border-zinc-800 bg-zinc-900/80 px-4 py-6'
+            : template === 'minimal'
+              ? 'border-b border-slate-100 px-4 py-5'
+              : 'border-b border-stone-200/80 bg-white/80 px-4 py-5 backdrop-blur'
         }
       >
-        <div className="mx-auto flex max-w-5xl flex-wrap items-end justify-between gap-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-start justify-between gap-3">
           <div>
-            <p
-              className={
-                tpl === 'modern'
-                  ? 'text-xs tracking-[0.2em] text-emerald-300/80 uppercase'
-                  : 'text-xs tracking-wide text-emerald-700 uppercase'
-              }
-            >
-              Online market
-            </p>
             <h1
               className={
-                tpl === 'modern'
-                  ? 'mt-2 font-serif text-4xl font-semibold tracking-tight text-white md:text-5xl'
-                  : 'mt-1 text-3xl font-semibold tracking-tight text-slate-900'
+                template === 'modern'
+                  ? 'text-2xl font-semibold tracking-tight text-white sm:text-3xl'
+                  : 'text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl'
               }
             >
-              {market.title}
+              {store.title}
             </h1>
-            {market.tagline ? (
-              <p
-                className={
-                  tpl === 'modern'
-                    ? 'mt-2 max-w-xl text-slate-300'
-                    : 'mt-1 max-w-xl text-slate-600'
-                }
-              >
-                {market.tagline}
-              </p>
+            {store.tagline ? (
+              <p className="mt-1 text-sm opacity-70">{store.tagline}</p>
             ) : null}
-            {market.welcome_text ? (
-              <p className="mt-3 max-w-xl text-sm opacity-80">{market.welcome_text}</p>
+            {store.welcome_text ? (
+              <p className="mt-2 max-w-xl text-sm opacity-80">{store.welcome_text}</p>
             ) : null}
-            <div className="mt-3 flex flex-wrap gap-3 text-sm opacity-80">
-              {market.phone ? <span>{market.phone}</span> : null}
-              {market.address ? <span>{market.address}</span> : null}
+            <div className="mt-2 flex flex-wrap gap-3 text-xs opacity-60">
+              {store.phone ? <span>{store.phone}</span> : null}
+              {store.address ? <span>{store.address}</span> : null}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setCartOpen(true)}
-            className={
-              tpl === 'modern'
-                ? 'inline-flex items-center gap-2 rounded-full bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-slate-900'
-                : 'inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white'
-            }
-          >
-            <ShoppingBag size={16} />
-            Savat · {cartCount}
-          </button>
+          <LanguageSwitcher />
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-6 md:px-8">
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Mahsulot qidirish..."
-          className={
-            tpl === 'modern'
-              ? 'mb-6 w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-emerald-400/50'
-              : 'mb-6 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
-          }
-        />
-
-        {done ? (
-          <div
+      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_20rem]">
+        <section>
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t('reservations.market.search', {
+              defaultValue: 'Qidiruv...',
+            })}
             className={
-              tpl === 'modern'
-                ? 'mb-6 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200'
-                : 'mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800'
+              template === 'modern'
+                ? 'mb-4 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500'
+                : 'mb-4 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-500'
             }
-          >
-            <p className="font-medium">Buyurtma #{done.id}</p>
-            <p className="mt-1 opacity-90">{done.message}</p>
-          </div>
-        ) : null}
-
-        {products.length === 0 ? (
-          <p className="py-16 text-center text-sm opacity-60">Mahsulot yo‘q</p>
-        ) : tpl === 'compact' ? (
-          <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            {products.map((p) => (
-              <li key={p.stock_item_id} className="flex items-center gap-3 px-4 py-3">
-                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-slate-50">
-                  {p.image_url ? (
-                    <img
-                      src={catalogImageSrc(p.image_url)}
-                      alt={p.name}
-                      className="h-full w-full object-contain p-1"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="grid h-full w-full place-items-center text-slate-300">
-                      <ImageIcon size={20} />
-                    </div>
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-slate-900">{p.name}</p>
-                  <p className="text-sm text-emerald-700">{money(num(p.sell_price))} so‘m</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => addToCart(p)}
-                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-                >
-                  + Qo‘shish
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div
-            className={
-              tpl === 'modern'
-                ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
-                : 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
-            }
-          >
-            {products.map((p) => (
-              <article
-                key={p.stock_item_id}
-                className={
-                  tpl === 'modern'
-                    ? 'flex flex-col rounded-3xl border border-white/10 bg-white/5 p-5'
-                    : 'flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-200/40'
-                }
-              >
-                <div
-                  className={
-                    tpl === 'modern'
-                      ? 'mb-4 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500/10 to-slate-800'
-                      : 'mb-3 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-slate-50 border border-slate-100'
-                  }
-                >
-                  {p.image_url ? (
-                    <img
-                      src={catalogImageSrc(p.image_url)}
-                      alt={p.name}
-                      className="h-full w-full object-contain p-3 transition duration-300 hover:scale-105"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="grid place-items-center text-slate-300">
-                      <ImageIcon size={36} />
-                    </div>
-                  )}
-                </div>
-                <h2
-                  className={
-                    tpl === 'modern'
-                      ? 'text-lg font-medium text-white line-clamp-2'
-                      : 'text-base font-semibold text-slate-900 line-clamp-2'
-                  }
-                >
-                  {p.name}
-                </h2>
-                <p
-                  className={
-                    tpl === 'modern'
-                      ? 'mt-1 text-emerald-300'
-                      : 'mt-1 text-emerald-700'
-                  }
-                >
-                  {money(num(p.sell_price))} so‘m
-                </p>
-                {market.show_stock_qty && p.qty != null ? (
-                  <p className="mt-1 text-xs opacity-50">Qoldiq: {num(p.qty)}</p>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => addToCart(p)}
-                  className={
-                    tpl === 'modern'
-                      ? 'mt-4 rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100'
-                      : 'mt-4 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700'
-                  }
-                >
-                  Savatga
-                </button>
-              </article>
-            ))}
-          </div>
-        )}
-      </main>
-
-      {/* Cart drawer */}
-      {cartOpen ? (
-        <div className="fixed inset-0 z-40 flex justify-end">
-          <button
-            type="button"
-            className="absolute inset-0 bg-slate-900/40"
-            onClick={() => setCartOpen(false)}
-            aria-label="Yopish"
           />
-          <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-white text-slate-900 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
-              <h2 className="text-lg font-semibold">Savat</h2>
-              <button type="button" className="text-sm text-slate-500" onClick={() => setCartOpen(false)}>
-                Yopish
-              </button>
-            </div>
-            <div className="flex-1 space-y-3 overflow-y-auto p-4">
-              {cart.length === 0 ? (
-                <p className="text-sm text-slate-500">Savat bo‘sh</p>
-              ) : (
-                cart.map((l) => (
-                  <div key={l.stock_item_id} className="rounded-xl border border-slate-200 p-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        {l.image_url ? (
-                          <img
-                            src={catalogImageSrc(l.image_url)}
-                            alt={l.name}
-                            className="h-10 w-10 shrink-0 rounded-lg border border-slate-100 object-contain p-0.5 bg-slate-50"
-                          />
-                        ) : null}
-                        <p className="text-sm font-medium truncate">{l.name}</p>
-                      </div>
-                      <button
-                        type="button"
-                        className="text-rose-600 p-1 hover:bg-rose-50 rounded"
-                        onClick={() =>
-                          setCart((prev) => prev.filter((x) => x.stock_item_id !== l.stock_item_id))
-                        }
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {money(l.unit_price)} × {l.qty} = {money(l.unit_price * l.qty)}
+
+          {products.length === 0 ? (
+            <p className="text-sm opacity-60">
+              {t('reservations.market.noProducts', {
+                defaultValue: 'Mahsulot yo‘q',
+              })}
+            </p>
+          ) : template === 'compact' ? (
+            <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              {products.map((p) => (
+                <li
+                  key={p.stock_item_id}
+                  className="flex items-center gap-3 px-3 py-2.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{p.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {money(num(p.sell_price))} so‘m
+                      {store.show_stock_qty && p.qty != null
+                        ? ` · ${num(p.qty)}`
+                        : ''}
                     </p>
-                    <div className="mt-2 flex items-center gap-2">
-                      <button
-                        type="button"
-                        className="rounded-lg border border-slate-200 p-1"
-                        onClick={() =>
-                          setCart((prev) =>
-                            prev
-                              .map((x) =>
-                                x.stock_item_id === l.stock_item_id
-                                ? { ...x, qty: Math.max(0, x.qty - 1) }
-                                : x,
-                              )
-                              .filter((x) => x.qty > 0),
-                          )
-                        }
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <span className="text-sm font-medium">{l.qty}</span>
-                      <button
-                        type="button"
-                        className="rounded-lg border border-slate-200 p-1"
-                        onClick={() =>
-                          setCart((prev) =>
-                            prev.map((x) =>
-                              x.stock_item_id === l.stock_item_id
-                                ? { ...x, qty: x.qty + 1 }
-                                : x,
-                            ),
-                          )
-                        }
-                      >
-                        <Plus size={14} />
-                      </button>
+                  </div>
+                  {renderQtyStepper(p)}
+                </li>
+              ))}
+            </ul>
+          ) : template === 'gallery' ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {products.map((p) => (
+                <article
+                  key={p.stock_item_id}
+                  className="overflow-hidden rounded-2xl border border-amber-200/80 bg-white shadow-sm"
+                >
+                  <div className="aspect-[4/3] bg-amber-100/50">
+                    {p.image_url ? (
+                      <img
+                        src={catalogImageSrc(p.image_url)}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    ) : null}
+                  </div>
+                  <div className="p-3">
+                    <h3 className="line-clamp-2 text-sm font-medium">{p.name}</h3>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold">
+                        {money(num(p.sell_price))}
+                      </span>
+                      {renderQtyStepper(p)}
                     </div>
                   </div>
-                ))
-              )}
-
-              {cart.length > 0 ? (
-                <div className="space-y-2 border-t border-slate-100 pt-3">
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-medium">Ism *</span>
-                    <input
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-emerald-500"
-                    />
-                  </label>
-                  <PhoneInput
-                    label="Telefon"
-                    value={phone}
-                    onChange={setPhone}
-                    required
-                  />
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-medium">Izoh</span>
-                    <input
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-emerald-500"
-                    />
-                  </label>
+                </article>
+              ))}
+            </div>
+          ) : template === 'minimal' ? (
+            <div className="space-y-2">
+              {products.map((p) => (
+                <div
+                  key={p.stock_item_id}
+                  className="flex items-center justify-between gap-3 border-b border-slate-100 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm">{p.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {money(num(p.sell_price))} so‘m
+                    </p>
+                  </div>
+                  {renderQtyStepper(p)}
                 </div>
-              ) : null}
-              {formError ? (
-                <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{formError}</p>
-              ) : null}
+              ))}
             </div>
-            <div className="border-t border-slate-100 p-4">
-              <p className="mb-3 flex justify-between text-sm font-semibold">
-                <span>Jami</span>
-                <span>{money(cartTotal)} so‘m</span>
-              </p>
-              <button
-                type="button"
-                disabled={sending || cart.length === 0}
-                onClick={() => void submit()}
-                className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white disabled:opacity-50"
-              >
-                {sending ? 'Yuborilmoqda...' : 'Buyurtma berish'}
-              </button>
+          ) : (
+            <div
+              className={
+                template === 'modern'
+                  ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
+                  : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3'
+              }
+            >
+              {products.map((p) => (
+                <article
+                  key={p.stock_item_id}
+                  className={
+                    template === 'modern'
+                      ? 'overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900'
+                      : 'overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm'
+                  }
+                >
+                  <div
+                    className={
+                      template === 'modern'
+                        ? 'aspect-square bg-zinc-800'
+                        : 'aspect-square bg-stone-100'
+                    }
+                  >
+                    {p.image_url ? (
+                      <img
+                        src={catalogImageSrc(p.image_url)}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    ) : null}
+                  </div>
+                  <div className="p-3">
+                    <h3 className="line-clamp-2 text-sm font-medium">{p.name}</h3>
+                    <p className="mt-1 text-sm font-semibold">
+                      {money(num(p.sell_price))} so‘m
+                    </p>
+                    {store.show_stock_qty && p.qty != null ? (
+                      <p className="text-xs opacity-60">{num(p.qty)} dona</p>
+                    ) : null}
+                    {renderQtyStepper(p, {
+                      dark: template === 'modern',
+                      fullWidth: true,
+                    })}
+                  </div>
+                </article>
+              ))}
             </div>
-          </aside>
-        </div>
-      ) : null}
+          )}
+        </section>
+
+        <aside
+          className={
+            template === 'modern'
+              ? 'h-fit rounded-2xl border border-zinc-800 bg-zinc-900 p-4 lg:sticky lg:top-4'
+              : 'h-fit rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:sticky lg:top-4'
+          }
+        >
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+            <ShoppingBag size={16} />
+            {t('reservations.market.cart', { defaultValue: 'Savat' })}
+            {cart.length ? (
+              <span className="rounded-full bg-emerald-100 px-2 text-xs text-emerald-800">
+                {cart.reduce((s, l) => s + l.qty, 0)}
+              </span>
+            ) : null}
+          </h2>
+
+          {cart.length === 0 ? (
+            <p className="mb-4 text-xs opacity-60">
+              {t('reservations.market.cartHint', {
+                defaultValue: 'Mahsulot qo‘shing',
+              })}
+            </p>
+          ) : (
+            <ul className="mb-4 max-h-48 space-y-2 overflow-y-auto">
+              {cart.map((l) => (
+                <li key={l.stock_item_id} className="text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="line-clamp-2 flex-1 text-xs">{l.name}</p>
+                    <button
+                      type="button"
+                      onClick={() => setLineQty(l.stock_item_id, 0)}
+                      className="text-rose-500"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        aria-label="-"
+                        className={
+                          template === 'modern'
+                            ? 'inline-flex size-8 items-center justify-center rounded-lg border border-zinc-600 bg-zinc-800 text-zinc-100 hover:bg-zinc-700'
+                            : 'inline-flex size-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                        }
+                        onClick={() => setLineQty(l.stock_item_id, l.qty - 1)}
+                      >
+                        <Minus size={15} strokeWidth={2.5} />
+                      </button>
+                      <span className="min-w-7 text-center text-sm font-semibold tabular-nums">
+                        {l.qty}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="+"
+                        disabled={l.max_qty != null && l.qty >= l.max_qty}
+                        className={
+                          template === 'modern'
+                            ? 'inline-flex size-8 items-center justify-center rounded-lg border border-zinc-600 bg-zinc-800 text-zinc-100 hover:bg-zinc-700 disabled:opacity-40'
+                            : 'inline-flex size-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 disabled:opacity-40'
+                        }
+                        onClick={() => setLineQty(l.stock_item_id, l.qty + 1)}
+                      >
+                        <Plus size={15} strokeWidth={2.5} />
+                      </button>
+                    </div>
+                    <span className="text-xs font-medium">
+                      {money(l.sell_price * l.qty)}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <p className="mb-3 text-sm font-semibold">
+            {t('reservations.market.total', { defaultValue: 'Jami' })}:{' '}
+            {money(cartTotal)} so‘m
+          </p>
+
+          <div className="space-y-2">
+            <input
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              placeholder={t('reservations.market.firstName', {
+                defaultValue: 'Ism *',
+              })}
+              className={inputClass(template)}
+            />
+            <input
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              placeholder={t('reservations.market.lastName', {
+                defaultValue: 'Familiya *',
+              })}
+              className={inputClass(template)}
+            />
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder={t('reservations.market.phoneReq', {
+                defaultValue: 'Telefon *',
+              })}
+              className={inputClass(template)}
+            />
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={t('reservations.market.note', {
+                defaultValue: 'Izoh (ixtiyoriy)',
+              })}
+              rows={2}
+              className={inputClass(template)}
+            />
+          </div>
+
+          {formError ? (
+            <p className="mt-2 rounded-lg bg-rose-50 px-2 py-1.5 text-xs text-rose-700">
+              {formError}
+            </p>
+          ) : null}
+          {success ? (
+            <p className="mt-2 rounded-lg bg-emerald-50 px-2 py-1.5 text-xs text-emerald-800">
+              {success}
+            </p>
+          ) : null}
+
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => void submitOrder()}
+            className="mt-3 w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {submitting
+              ? t('common:saving')
+              : t('reservations.market.order', { defaultValue: 'Bron qilish' })}
+          </button>
+        </aside>
+      </main>
     </div>
   )
+}
+
+function inputClass(template: string) {
+  return template === 'modern'
+    ? 'w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-sm text-white outline-none focus:border-emerald-500'
+    : 'w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm outline-none focus:border-emerald-500'
 }

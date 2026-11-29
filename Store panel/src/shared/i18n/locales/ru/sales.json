@@ -1,0 +1,35 @@
+{
+  "title": "Продажи и касса",
+  "descOpen": "Быстрый кассовый терминал.",
+  "descClosed": "Вне окна смены или касса не готова.",
+  "descHistory": "Все чеки — поиск и фильтры.",
+  "tabKassa": "Касса",
+  "tabHistory": "История продаж",
+  "notYourWindow": "Сейчас не ваше время смены",
+  "kassaNotReady": "Касса не готова",
+  "sessionFail": "Не удалось открыть сессию смены. Попробуйте снова.",
+  "shiftCheckError": "Не удалось проверить смену",
+  "descLoading": "Проверка смены…",
+  "tradeBlocked": "Продажа заблокирована",
+  "productNotFoundStock": "Товар не найден или нет остатка",
+  "productNotFound": "Товар не найден",
+  "productNotFoundCode": "По коду «{{code}}» товар не найден или остаток 0",
+  "addedToCart": "{{price}} сум · 1 шт. добавлено в корзину",
+  "searchError": "Ошибка поиска",
+  "cartEmpty": "Корзина пуста",
+  "creditNeedCustomer": "Выберите клиента для продажи в долг",
+  "creditAmountPositive": "Сумма долга должна быть больше 0 — уменьшите частичную оплату",
+  "paymentMethod": "Способ оплаты",
+  "status": {
+    "completed": "Завершена",
+    "partially_returned": "Частичный возврат",
+    "returned": "Полный возврат",
+    "cancelled": "Отменена"
+  },
+  "pay": {
+    "cash": "Наличные",
+    "card": "Карта",
+    "mixed": "Смешанная",
+    "credit": "В долг"
+  }
+}

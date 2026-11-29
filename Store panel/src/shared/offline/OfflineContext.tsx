@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -33,6 +34,8 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState(0)
   const [lastError, setLastError] = useState<string | null>(null)
   const [syncing, setSyncing] = useState(false)
+  const stopWatchRef = useRef<(() => void) | null>(null)
+  const unsubRef = useRef<(() => void) | null>(null)
 
   const refresh = useCallback(async () => {
     if (!isOfflineModuleEnabled()) {
@@ -53,6 +56,23 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     }
   }, [refresh])
 
+  const ensureWatch = useCallback(() => {
+    if (!isOfflineModuleEnabled()) {
+      stopWatchRef.current?.()
+      stopWatchRef.current = null
+      unsubRef.current?.()
+      unsubRef.current = null
+      return
+    }
+    if (stopWatchRef.current) return
+    stopWatchRef.current = startOfflineSyncWatch()
+    unsubRef.current = subscribeSync((info) => {
+      setPending(info.pending)
+      setLastError(info.lastError)
+    })
+    void refresh()
+  }, [refresh])
+
   useEffect(() => {
     const onOnline = () => setOnline(true)
     const onOffline = () => setOnline(false)
@@ -65,26 +85,30 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!isOfflineModuleEnabled()) return
-    const stopWatch = startOfflineSyncWatch()
-    const unsub = subscribeSync((info) => {
-      setPending(info.pending)
-      setLastError(info.lastError)
-    })
-    void refresh()
+    ensureWatch()
     return () => {
-      stopWatch()
-      unsub()
+      stopWatchRef.current?.()
+      stopWatchRef.current = null
+      unsubRef.current?.()
+      unsubRef.current = null
     }
-  }, [refresh])
+  }, [ensureWatch])
 
   useEffect(() => {
     const t = window.setInterval(() => {
-      setEnabled(isOfflineModuleEnabled())
+      const on = isOfflineModuleEnabled()
+      setEnabled(on)
+      if (on) ensureWatch()
+      else {
+        stopWatchRef.current?.()
+        stopWatchRef.current = null
+        unsubRef.current?.()
+        unsubRef.current = null
+      }
       void refresh()
-    }, 8000)
+    }, 3000)
     return () => window.clearInterval(t)
-  }, [refresh])
+  }, [ensureWatch, refresh])
 
   return (
     <OfflineContext.Provider

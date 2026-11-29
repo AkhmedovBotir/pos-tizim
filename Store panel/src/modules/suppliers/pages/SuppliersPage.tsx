@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
 import { Pencil, Plus, Search, Truck } from 'lucide-react'
 import {
@@ -34,6 +35,7 @@ const emptyForm = (): SupplierCreateInput => ({
 })
 
 export function SuppliersPage() {
+  const { t } = useTranslation('pages')
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
 
@@ -142,8 +144,10 @@ export function SuppliersPage() {
 
   return (
     <PageShell
-      title="Yetkazib beruvchilar"
-      description="Ta’minotchilar ro‘yxati. Ombor kirimida tanlanadi."
+      title={t('suppliers.title', { defaultValue: 'Yetkazib beruvchilar' })}
+      description={t('suppliers.description', {
+        defaultValue: 'Yetkazib beruvchilar va kuryerlar ro‘yxati (bron / yetkazish).',
+      })}
       actions={
         <Button onClick={openCreate}>
           <Plus size={16} />
@@ -184,7 +188,7 @@ export function SuppliersPage() {
         ) : null}
 
         {loading ? (
-          <p className="text-sm text-slate-500">Yuklanmoqda...</p>
+          <p className="text-sm text-slate-500">{t('common:loading')}</p>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-10 text-center text-slate-500">
             <Truck size={28} className="text-slate-300" />

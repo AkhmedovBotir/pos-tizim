@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Plus, Printer, Save, Trash2, Upload } from 'lucide-react'
 import {
   api,
@@ -20,6 +21,8 @@ const PLACEHOLDERS = [
 ]
 
 export function ReceiptSimpleEditor() {
+  const { t } = useTranslation('common')
+
   const [settings, setSettings] = useState<EreceiptSettings | null>(null)
   const [preview, setPreview] = useState<ReceiptPreview | null>(null)
   const [loading, setLoading] = useState(true)
@@ -144,7 +147,7 @@ export function ReceiptSimpleEditor() {
   }
 
   if (loading) {
-    return <Box className="text-sm text-slate-500">Yuklanmoqda...</Box>
+    return <Box className="text-sm text-slate-500">{t('common:loading')}</Box>
   }
   if (!settings) {
     return <Box className="text-sm text-rose-600">{error || 'Sozlama topilmadi'}</Box>

@@ -1,0 +1,18 @@
+{
+  "storePanel": "Савдо панели",
+  "hotkeys": "Тезкор тугмалар",
+  "hotkeysTitle": "Тезкор тугмалар (?)",
+  "buttons": "Тугмалар",
+  "menu": "Меню",
+  "groups": {
+    "Operatsion": "Операцион",
+    "Moliya": "Молия",
+    "Kengaytirish": "Кенгайтириш",
+    "AI": "AI"
+  },
+  "hotkeysModalTitle": "Тезкор тугмалар (Hotkeys)",
+  "hotkeysModalHint": "Клавиатурадан тугмани босиб дарҳол керакли модулга ўтинг",
+  "hotkeysSearch": "Модул номи ёки тугма бўйича қидириш (масалан: F1, Савдо)...",
+  "moduleOpen": "Очиқ",
+  "moduleDenied": "Рухсат йўқ"
+}

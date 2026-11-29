@@ -1,0 +1,35 @@
+{
+  "title": "Savdo va Kassa",
+  "descOpen": "Katta assortimentli tezkor kassa terminali.",
+  "descClosed": "Smena vaqti tashqarida yoki kassa tayyor emas.",
+  "descHistory": "Barcha cheklar — qidiruv va filtrlash.",
+  "tabKassa": "Kassa terminali",
+  "tabHistory": "Savdo tarixi",
+  "notYourWindow": "Sizning smena vaqtingiz emas",
+  "kassaNotReady": "Kassa tayyor emas",
+  "sessionFail": "Smena sessiyasini ochib bo‘lmadi. Qayta urinib ko‘ring.",
+  "shiftCheckError": "Smena holatini tekshirib bo‘lmadi",
+  "descLoading": "Smena tekshirilmoqda…",
+  "tradeBlocked": "Savdo bloklangan",
+  "productNotFoundStock": "Mahsulot topilmadi yoki omborda qoldiq yo‘q",
+  "productNotFound": "Mahsulot topilmadi",
+  "productNotFoundCode": "«{{code}}» kodi bo‘yicha omborda mahsulot topilmadi yoki qoldig‘i 0",
+  "addedToCart": "{{price}} so‘m · 1 dona savatga qo‘shildi",
+  "searchError": "Qidiruvda xatolik",
+  "cartEmpty": "Savat bo‘sh",
+  "creditNeedCustomer": "Nasiya uchun mijoz tanlang",
+  "creditAmountPositive": "Nasiya summasi 0 dan katta bo‘lsin — qisman to‘lovni kamaytiring",
+  "paymentMethod": "To‘lov usuli",
+  "status": {
+    "completed": "Yakunlangan",
+    "partially_returned": "Qisman qaytarilgan",
+    "returned": "To‘liq qaytarilgan",
+    "cancelled": "Bekor"
+  },
+  "pay": {
+    "cash": "Naqd",
+    "card": "Karta",
+    "mixed": "Aralash",
+    "credit": "Nasiya"
+  }
+}

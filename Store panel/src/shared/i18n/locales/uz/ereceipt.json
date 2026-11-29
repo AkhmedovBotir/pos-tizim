@@ -1,0 +1,20 @@
+{
+  "product": "Mahsulot",
+  "qty": "Soni",
+  "price": "Narxi",
+  "lineTotal": "Jami",
+  "grandTotal": "JAMI TO‘LOV:",
+  "paymentType": "To‘lov turi:",
+  "discount": "Chegirma:",
+  "cash": "Qabul qilindi:",
+  "card": "Karta:",
+  "change": "Qaytim:",
+  "customer": "Mijoz:",
+  "noItems": "Mahsulot yo‘q",
+  "electronicReceipt": "Elektron chek",
+  "sum": "so‘m",
+  "thanks": "Xaridingiz uchun rahmat!",
+  "seller": "Sotuvchi: {{name}}",
+  "noReceipt": "Chek yo‘q",
+  "previewCaption": "Qoshida dizayn · {{mm}} mm"
+}

@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ereceiptImageSrc, type ReceiptPreview } from '@/shared/lib/api'
+import { qrDataUrlFromText } from '../lib/qrDataUrl'
 
 type Props = {
   preview: ReceiptPreview | null
@@ -14,9 +17,28 @@ export function ReceiptTicket({
   maxHeightClass = 'max-h-[55vh]',
   className = '',
 }: Props) {
+  const { t } = useTranslation(['ereceipt', 'common'])
   const mm = preview?.paper_width_mm === 58 ? 58 : 80
   const widthPx = mm === 80 ? 280 : 220
   const ticket = preview?.ticket
+  const [clientQr, setClientQr] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setClientQr(null)
+    const url = ticket?.market_url?.trim()
+    if (!url || ticket?.qr_image_data_url?.trim()) return
+    void qrDataUrlFromText(url).then((dataUrl) => {
+      if (!cancelled && dataUrl) setClientQr(dataUrl)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [ticket?.market_url, ticket?.qr_image_data_url])
+
+  const qrSrc = ticket?.qr_image_data_url?.trim()
+    ? ereceiptImageSrc(ticket.qr_image_data_url)
+    : clientQr
 
   return (
     <div className={`flex flex-col items-center ${className}`}>
@@ -34,9 +56,13 @@ export function ReceiptTicket({
           data-paper-mm={mm}
         >
           {loading ? (
-            <p className="py-6 text-center text-slate-500">Yuklanmoqda...</p>
+            <p className="py-6 text-center text-slate-500">
+              {t('common:loading', { defaultValue: 'Yuklanmoqda...' })}
+            </p>
           ) : !preview || !ticket ? (
-            <p className="py-6 text-center text-slate-500">Chek yo‘q</p>
+            <p className="py-6 text-center text-slate-500">
+              {t('ereceipt:noReceipt', { defaultValue: 'Chek yo‘q' })}
+            </p>
           ) : (
             <>
               <div className="mb-1 flex justify-between text-[11px] font-bold">
@@ -60,7 +86,7 @@ export function ReceiptTicket({
                 {ticket.shop_name}
               </h1>
               <p className="m-0 mb-0.5 text-center text-[11px]">
-                Sotuvchi: {ticket.seller_name}
+                {t('ereceipt:seller', { defaultValue: 'Sotuvchi: {{name}}', name: ticket.seller_name })}
               </p>
               {(ticket.header_extra || []).map((t, i) => (
                 <p key={i} className="m-0 text-center text-[11px]">
@@ -77,10 +103,10 @@ export function ReceiptTicket({
                   <table className="w-full border-collapse text-[11px]">
                     <thead>
                       <tr className="border-b border-dashed border-black">
-                        <th className="pb-1 text-left font-bold">Mahsulot</th>
-                        <th className="pb-1 text-right font-bold">Soni</th>
-                        <th className="pb-1 text-right font-bold">Narxi</th>
-                        <th className="pb-1 text-right font-bold">Jami</th>
+                        <th className="pb-1 text-left font-bold">{t('ereceipt:product', { defaultValue: 'Mahsulot' })}</th>
+                        <th className="pb-1 text-right font-bold">{t('ereceipt:qty', { defaultValue: 'Soni' })}</th>
+                        <th className="pb-1 text-right font-bold">{t('ereceipt:price', { defaultValue: 'Narxi' })}</th>
+                        <th className="pb-1 text-right font-bold">{t('ereceipt:lineTotal', { defaultValue: 'Jami' })}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -95,7 +121,7 @@ export function ReceiptTicket({
                       {!ticket.items?.length ? (
                         <tr>
                           <td colSpan={4} className="py-2 text-center text-slate-500">
-                            Mahsulot yo‘q
+                            {t('ereceipt:noItems', { defaultValue: 'Mahsulot yo‘q' })}
                           </td>
                         </tr>
                       ) : null}
@@ -108,35 +134,45 @@ export function ReceiptTicket({
                 <>
                   <hr className="my-1.5 border-0 border-t border-dashed border-black" />
                   <div className="flex justify-between text-[13px] font-extrabold">
-                    <span>JAMI TO&apos;LOV:</span>
-                    <span>{ticket.total} so&apos;m</span>
+                    <span>{t('ereceipt:grandTotal', { defaultValue: "JAMI TO'LOV:" })}</span>
+                    <span>
+                      {ticket.total} {t('ereceipt:sum', { defaultValue: "so'm" })}
+                    </span>
                   </div>
                   <div className="mt-0.5 flex justify-between text-[11.5px]">
-                    <span>To&apos;lov turi:</span>
+                    <span>{t('ereceipt:paymentType', { defaultValue: "To'lov turi:" })}</span>
                     <span className="font-bold">{ticket.payment_label}</span>
                   </div>
                   {ticket.discount ? (
                     <div className="flex justify-between text-[11.5px]">
-                      <span>Chegirma:</span>
-                      <span>{ticket.discount} so&apos;m</span>
+                      <span>{t('ereceipt:discount', { defaultValue: 'Chegirma:' })}</span>
+                      <span>
+                        {ticket.discount} {t('ereceipt:sum', { defaultValue: "so'm" })}
+                      </span>
                     </div>
                   ) : null}
                   {ticket.cash_amount ? (
                     <div className="flex justify-between text-[11.5px]">
-                      <span>Qabul qilindi:</span>
-                      <span>{ticket.cash_amount} so&apos;m</span>
+                      <span>{t('ereceipt:cash', { defaultValue: 'Qabul qilindi:' })}</span>
+                      <span>
+                        {ticket.cash_amount} {t('ereceipt:sum', { defaultValue: "so'm" })}
+                      </span>
                     </div>
                   ) : null}
                   {ticket.card_amount ? (
                     <div className="flex justify-between text-[11.5px]">
-                      <span>Karta:</span>
-                      <span>{ticket.card_amount} so&apos;m</span>
+                      <span>{t('ereceipt:card', { defaultValue: 'Karta:' })}</span>
+                      <span>
+                        {ticket.card_amount} {t('ereceipt:sum', { defaultValue: "so'm" })}
+                      </span>
                     </div>
                   ) : null}
                   {ticket.change_amount ? (
                     <div className="flex justify-between text-[11.5px] font-bold">
-                      <span>Qaytim:</span>
-                      <span>{ticket.change_amount} so&apos;m</span>
+                      <span>{t('ereceipt:change', { defaultValue: 'Qaytim:' })}</span>
+                      <span>
+                        {ticket.change_amount} {t('ereceipt:sum', { defaultValue: "so'm" })}
+                      </span>
                     </div>
                   ) : null}
                 </>
@@ -151,6 +187,25 @@ export function ReceiptTicket({
                   {t}
                 </p>
               ))}
+              {qrSrc || ticket.market_url ? (
+                <div className="mt-2 text-center">
+                  {ticket.qr_caption ? (
+                    <p className="m-0 mb-1 text-[10.5px] font-semibold leading-snug">
+                      {ticket.qr_caption}
+                    </p>
+                  ) : null}
+                  {qrSrc ? (
+                    <img
+                      src={qrSrc}
+                      alt="QR"
+                      className="mx-auto mt-0.5 w-[42%] max-w-[160px]"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                  ) : ticket.market_url ? (
+                    <p className="m-0 break-all text-[9px]">{ticket.market_url}</p>
+                  ) : null}
+                </div>
+              ) : null}
               <hr className="mt-2 border-0 border-t-[1.5px] border-dashed border-black" />
             </>
           )}
@@ -158,7 +213,7 @@ export function ReceiptTicket({
       </div>
       {preview ? (
         <p className="mt-2 text-center text-[11px] text-slate-500">
-          Qoshida dizayn · {mm} mm
+          {t('ereceipt:previewCaption', { defaultValue: 'Qoshida dizayn · {{mm}} mm', mm })}
         </p>
       ) : null}
     </div>

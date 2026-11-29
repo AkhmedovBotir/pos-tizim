@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Building2, KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
 import { api, type Tenant } from '@/shared/lib/api'
 import { PageShell } from '@/shared/ui/PageShell'
@@ -21,6 +22,7 @@ const statusClass: Record<string, string> = {
 }
 
 export function TenantsPage() {
+  const { t } = useTranslation('pages')
   const [tenants, setTenants] = useState<Tenant[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -50,8 +52,10 @@ export function TenantsPage() {
 
   return (
     <PageShell
-      title="Do‘konlar"
-      description="Savdo nuqtalari CRUD va modul ruxsatlari."
+      title={t('tenants.title', { defaultValue: 'Do‘konlar' })}
+      description={t('tenants.description', {
+        defaultValue: 'Savdo nuqtalari CRUD va modul ruxsatlari.',
+      })}
       actions={
         <Button
           onClick={() => {
@@ -65,7 +69,7 @@ export function TenantsPage() {
       }
     >
       <Box title="Ro‘yxat" actions={<Building2 size={18} className="text-emerald-600" />}>
-        {loading ? <p className="text-sm text-slate-500">Yuklanmoqda...</p> : null}
+        {loading ? <p className="text-sm text-slate-500">{t('common:loading')}</p> : null}
         {error ? (
           <p className="text-sm text-rose-600">
             {error}

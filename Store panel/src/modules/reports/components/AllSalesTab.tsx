@@ -6,7 +6,6 @@ import {
   ChevronRight,
   CreditCard,
   Eye,
-  FileSpreadsheet,
   History,
   Search,
   SlidersHorizontal,
@@ -21,6 +20,7 @@ import {
 } from '@/shared/lib/api'
 import { Box } from '@/shared/ui/Box'
 import { Button } from '@/shared/ui/Button'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { SaleReceiptModal } from '@/modules/ereceipt/components/SaleReceiptModal'
 import { ExportModal } from './ExportModal'
 
@@ -289,15 +289,14 @@ export function AllSalesTab() {
               <span>Eksport so‘rovlari va javoblar</span>
             </Button>
 
-            <Button
-              type="button"
+            <ExcelExportButton
+              scope="filtered"
+              filters={currentParams as Record<string, unknown>}
+              label="Excel eksport"
+              readyLabel="Excelni yuklab olish"
               variant="primary"
-              onClick={() => setExportModalOpen(true)}
               className="!py-2 !px-3.5 !text-xs gap-1.5 shadow-sm font-semibold"
-            >
-              <FileSpreadsheet size={15} />
-              <span>Excel eksport qilish</span>
-            </Button>
+            />
           </div>
         </div>
 

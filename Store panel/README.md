@@ -14,13 +14,11 @@ Do‘kon egasi / xodim paneli. Admin ochgan modullar menyuda chiqadi.
 
 ```powershell
 cd store-panel
-copy .env.example .env    # VITE_API_URL=http://localhost:8000
 npm install
-npm run dev               # http://localhost:5174
+npm run dev               # http://localhost:5174 → API https://api.chek24.uz
 ```
 
-Backend: barcha mikroservislar + gateway tavsiya etiladi  
-(`cd backend` → `.\scripts\run-all-services.ps1`).
+API: `src/shared/lib/config.ts` → `https://api.chek24.uz` (env yo‘q).
 
 ### Login
 
@@ -49,7 +47,6 @@ Admin panelda yaratilgan do‘kon **telefon + parol**
 | 06 | `/employees` | Xodimlar |
 | 07 | `/reports` | Hisobot |
 | 08 | `/customers` | Mijoz / sodiqlik |
-| 09 | `/supply` | Ta’minot |
 | 10 | `/finance` | Moliya |
 | 11 | `/branches` | Filiallar |
 | 13 | `/payroll` | Ish haqi / KPI |
@@ -60,9 +57,9 @@ Admin panelda yaratilgan do‘kon **telefon + parol**
 | 20 | `/offline` | Oflayn navbat / sync |
 | 22 | `/devices` | Uskunalar (qisman) |
 | 23 | `/suppliers` | Yetkazib beruvchilar |
-| 26 | `/reservations` | Bron; vitrina `/market`, public `/m/:slug` |
+| 26 | `/reservations` | Bron / oldindan buyurtma |
 | — | `/settings` | Sozlamalar |
-| qolgan | `/modules/:id` | Hali stub (12, 16, 19, 21, 24, 25, 27–30) |
+| qolgan | `/modules/:id` | Stub/partial UI (24); 16, 19, 25 + AI 27–30 — admin Rejada |
 
 Modul ro‘yxati + icon: `src/shared/lib/posModules.ts`  
 Holat: `docs/modules-implementation-order.json`

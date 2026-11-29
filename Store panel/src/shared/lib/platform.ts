@@ -37,6 +37,13 @@ declare global {
         error?: string
         note?: string
       }>
+      ensurePrintService?: () => Promise<{
+        ok: boolean
+        port?: number
+        already?: boolean
+        detail?: string
+        autostart?: boolean
+      }>
     }
   }
 }

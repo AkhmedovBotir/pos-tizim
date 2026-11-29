@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { Navigate, useNavigate } from 'react-router-dom'
 import {
   Banknote,
   Camera,
@@ -37,7 +38,7 @@ import { SalesHistorySection } from '@/modules/sales/components/SalesHistorySect
 import { CreditCheckoutPanel } from '@/modules/sales/components/CreditCheckoutPanel'
 import { LoyaltyCheckoutPanel } from '@/modules/sales/components/LoyaltyCheckoutPanel'
 import { SaleReceiptModal } from '@/modules/ereceipt/components/SaleReceiptModal'
-import { printReceipt } from '@/modules/ereceipt/lib/receiptPrinter'
+import { printSaleDirect } from '@/modules/ereceipt/lib/receiptPrinter'
 import { HeldCartsNav } from '@/modules/sales/components/HeldCartsNav'
 import {
   BarcodeCameraScannerModal,
@@ -66,6 +67,7 @@ function money(n: number) {
 }
 
 export function SalesPage() {
+  const { t } = useTranslation(['sales', 'common', 'errors'])
   const navigate = useNavigate()
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
@@ -75,6 +77,8 @@ export function SalesPage() {
   const [receiptOpen, setReceiptOpen] = useState(false)
   const [shiftId, setShiftId] = useState<number | null>(null)
   const [shiftError, setShiftError] = useState('')
+  const [shiftWindowAllowed, setShiftWindowAllowed] = useState(true)
+  const [shiftWindowReason, setShiftWindowReason] = useState('')
 
   // Search & Scanner
   const [search, setSearch] = useState('')
@@ -180,21 +184,77 @@ export function SalesPage() {
       ? Math.max(0, total - (Number(cashAmount) || 0) - (Number(cardAmount) || 0))
       : 0
 
-  // 1. Shift check
+  // 1. Smena oynasi + avtomatik ochiq smena (qo‘lda ochish/yopish yo‘q)
   useEffect(() => {
     if (!allowed) return
     void (async () => {
       try {
-        const cur = await api.currentShift()
-        setShiftOpen(Boolean(cur))
-        setShiftId(cur?.id ?? null)
+        let windowOk = true
+        let reason = ''
+        try {
+          const access = await api.shiftAccess()
+          windowOk = access.allowed
+          reason = access.reason || ''
+          setShiftWindowAllowed(access.allowed)
+          setShiftWindowReason(reason)
+        } catch {
+          setShiftWindowAllowed(true)
+          setShiftWindowReason('')
+        }
+
+        if (!windowOk) {
+          setShiftOpen(false)
+          setShiftId(null)
+          setShiftError(
+            reason || t('sales:notYourWindow', { defaultValue: 'Sizning smena vaqtingiz emas' }),
+          )
+          setSnackbar({
+            id: Date.now(),
+            title: t('sales:notYourWindow', { defaultValue: 'Sizning smena vaqtingiz emas' }),
+            detail: reason || undefined,
+            time: new Date().toLocaleTimeString('uz-UZ'),
+          })
+          return
+        }
+
+        try {
+          const cur = await api.ensureShift()
+          setShiftOpen(true)
+          setShiftId(cur.id)
+          setShiftError('')
+        } catch {
+          const cur = await api.currentShift()
+          setShiftOpen(Boolean(cur) || true)
+          setShiftId(cur?.id ?? null)
+          setShiftError('')
+        }
       } catch (err) {
-        setShiftError(err instanceof Error ? err.message : 'Smena tekshiruvi xato')
+        setShiftError(
+          err instanceof Error
+            ? err.message
+            : t('sales:shiftCheckError', { defaultValue: 'Smena tekshiruvi xato' }),
+        )
         setShiftOpen(false)
         setShiftId(null)
+        setShiftWindowAllowed(false)
+        setShiftWindowReason('')
       }
     })()
-  }, [allowed])
+  }, [allowed, t])
+
+  // 1b. Ombor keshi isitish — skaner keyinroq tezroq ishlaydi
+  useEffect(() => {
+    if (!allowed || !shiftOpen) return
+    void api
+      .listStock({
+        page: 1,
+        page_size: 100,
+        in_stock_only: true,
+        active_only: true,
+        skip_images: true,
+      })
+      .catch(() => undefined)
+  }, [allowed, shiftOpen])
 
   // 2. Initial Cart Load from API (with fallback to localStorage)
   useEffect(() => {
@@ -306,23 +366,45 @@ export function SalesPage() {
     cartLoaded,
   ])
 
-  // 4. Live Search products
+  // 4. Live Search products (tez: skip_images, in_stock, abort, qisqa debounce)
   useEffect(() => {
     if (!allowed || !shiftOpen) return
+    const q = search.trim()
+    if (!q) {
+      setResults([])
+      setSearching(false)
+      return
+    }
+    const digits = q.replace(/\D/g, '').length
+    const looksBarcode = q.length >= 4 && digits >= Math.max(4, Math.floor(q.length * 0.7))
+    const delay = looksBarcode ? 60 : 120
+    const ac = new AbortController()
     const t = window.setTimeout(() => {
-      const q = search.trim()
-      if (!q) {
-        setResults([])
-        return
-      }
       setSearching(true)
       void api
-        .listStock({ page: 1, page_size: 20, q })
-        .then((data) => setResults(data.items.filter((i) => i.is_active && Number(i.qty) > 0)))
-        .catch(() => setResults([]))
-        .finally(() => setSearching(false))
-    }, 200)
-    return () => window.clearTimeout(t)
+        .listStock({
+          page: 1,
+          page_size: 12,
+          q,
+          in_stock_only: true,
+          active_only: true,
+          skip_images: true,
+        })
+        .then((data) => {
+          if (ac.signal.aborted) return
+          setResults(data.items)
+        })
+        .catch(() => {
+          if (!ac.signal.aborted) setResults([])
+        })
+        .finally(() => {
+          if (!ac.signal.aborted) setSearching(false)
+        })
+    }, delay)
+    return () => {
+      ac.abort()
+      window.clearTimeout(t)
+    }
   }, [allowed, shiftOpen, search])
 
   // 5. Close search popup when clicking outside
@@ -403,51 +485,55 @@ export function SalesPage() {
   const onScanEnter = async () => {
     const code = search.trim()
     if (!code) return
+
+    // Avval ochiq natijalardan — tarmoqsiz
+    const fromResults =
+      results.find((i) => (i.product_barcode || '') === code) ||
+      results.find((i) => Number(i.qty) > 0)
+    if (fromResults && Number(fromResults.qty) > 0) {
+      addItem(fromResults, 1)
+      return
+    }
+
     try {
-      const found = await api.lookupStock({ barcode: code })
+      const found = await api.lookupStock({ barcode: code, q: code })
       if (found && Number(found.qty) > 0) {
         addItem(found, 1)
         return
       }
-      const byQ = await api.lookupStock({ q: code })
-      if (byQ && Number(byQ.qty) > 0) {
-        addItem(byQ, 1)
-        return
-      }
-      setError('Mahsulot topilmadi yoki omborda qoldiq yo‘q')
+      setError(t('sales:productNotFoundStock'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Qidiruv xatosi')
+      setError(err instanceof Error ? err.message : t('common:searchFailed'))
     }
   }
 
   const handleCameraScan = async (code: string): Promise<ScanResultFeedback> => {
     try {
-      let found = await api.lookupStock({ barcode: code })
-      if (!found || Number(found.qty) <= 0) {
-        found = await api.lookupStock({ q: code })
-      }
+      const found = await api.lookupStock({ barcode: code, q: code })
 
       if (found && Number(found.qty) > 0) {
         addItem(found, 1)
         return {
           success: true,
           title: found.product_name,
-          message: `${Number(found.sell_price).toLocaleString('uz-UZ')} so‘m · 1 dona savatga qo‘shildi`,
+          message: t('sales:addedToCart', {
+            price: Number(found.sell_price).toLocaleString('uz-UZ'),
+          }),
           code,
         }
       }
 
       return {
         success: false,
-        title: 'Mahsulot topilmadi',
-        message: `"${code}" kodi bo‘yicha omborda mahsulot topilmadi yoki qoldig‘i 0`,
+        title: t('sales:productNotFound'),
+        message: t('sales:productNotFoundCode', { code }),
         code,
       }
     } catch (err) {
       return {
         success: false,
-        title: 'Qidiruvda xatolik',
-        message: err instanceof Error ? err.message : 'Tarmoq xatosi',
+        title: t('sales:searchError'),
+        message: err instanceof Error ? err.message : t('errors:network'),
         code,
       }
     }
@@ -615,26 +701,38 @@ export function SalesPage() {
     }
   }
 
+  const parseMoneyInput = (raw: string) => {
+    const cleaned = String(raw ?? '')
+      .trim()
+      .replace(/\s/g, '')
+      .replace(',', '.')
+    const n = Number(cleaned)
+    return Number.isFinite(n) ? n : 0
+  }
+
   const checkout = async () => {
     if (cart.length === 0) {
-      setError('Savat bo‘sh')
+      setError(t('sales:cartEmpty'))
       return
     }
-    let cash = Number(cashAmount) || 0
-    let card = Number(cardAmount) || 0
+    let cash = parseMoneyInput(cashAmount)
+    let card = parseMoneyInput(cardAmount)
     if (paymentMethod === 'cash') {
-      if (!cashAmount) cash = total
+      // Bo‘sh maydon yoki placeholder — aniq summa
+      if (!cashAmount.trim() || cash <= 0) cash = total
+      // Float drift (masalan 2999.9999998) ni jami bilan tenglashtirish
+      if (Math.abs(cash - total) < 0.01) cash = total
       card = 0
     } else if (paymentMethod === 'card') {
       cash = 0
       card = total
     } else if (paymentMethod === 'credit') {
       if (!selectedCustomer) {
-        setError('Nasiya uchun mijoz tanlang')
+        setError(t('sales:creditNeedCustomer'))
         return
       }
       if (creditPreview <= 0) {
-        setError('Nasiya summasi 0 dan katta bo‘lsin — qisman to‘lovni kamaytiring')
+        setError(t('sales:creditAmountPositive'))
         return
       }
     }
@@ -643,7 +741,11 @@ export function SalesPage() {
     setError('')
     try {
       const sale = await api.createSale({
-        lines: cart.map((l) => ({ stock_item_id: l.stock_item_id, qty: l.qty })),
+        lines: cart.map((l) => ({
+          stock_item_id: l.stock_item_id,
+          qty: l.qty,
+          unit_price: l.sell_price,
+        })),
         payment_method: paymentMethod,
         cash_amount: cash,
         card_amount: card,
@@ -672,16 +774,35 @@ export function SalesPage() {
         setInfo('Savdo oflayn navbatga qo‘yildi. Internet qaytgach avtomatik sinxronlanadi.')
       } else {
         setInfo('')
-        // Avtomatik print buyrug'i (oyna ochilmaydi)
+        // Avto-chek: WebUSB (yoki Electron/agent agar mavjud) + auto_print
         if (canEreceipt && sale.id) {
           void (async () => {
             try {
-              const preview = await api.renderSaleReceipt(sale.id)
-              const res = await printReceipt(preview)
+              const device = await api.getDeviceSettings()
+              if (!device.auto_print) {
+                setSnackbar({
+                  id: Date.now(),
+                  title: `Chek #${sale.id} saqlandi`,
+                  detail: 'Avto-chop o‘chirilgan',
+                  time: new Date().toLocaleTimeString('uz-UZ', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  }),
+                })
+                return
+              }
+              const res = await printSaleDirect(sale.id, {
+                printerName: device.printer_name || undefined,
+              })
               setSnackbar({
                 id: Date.now(),
-                title: `Chek #${sale.id} chop etishga yuborildi`,
-                detail: res.detail || 'Printerga chop buyrug‘i uzatildi',
+                title: res.ok
+                  ? `Chek #${sale.id} chop etildi`
+                  : `Chek #${sale.id} saqlandi`,
+                detail: res.ok
+                  ? res.detail || 'Printerga yuborildi'
+                  : res.detail || 'Savdo saqlandi, chop qilinmadi',
                 time: new Date().toLocaleTimeString('uz-UZ', {
                   hour: '2-digit',
                   minute: '2-digit',
@@ -693,7 +814,7 @@ export function SalesPage() {
               setSnackbar({
                 id: Date.now(),
                 title: `Chek #${sale.id} saqlandi`,
-                detail: 'Chop buyrug‘i yuborildi',
+                detail: 'Savdo muvaffaqiyatli yakunlandi',
                 time: new Date().toLocaleTimeString('uz-UZ', {
                   hour: '2-digit',
                   minute: '2-digit',
@@ -727,8 +848,11 @@ export function SalesPage() {
 
   if (shiftOpen === null) {
     return (
-      <PageShell title="Savdo va Kassa" description="Kassa tizimi">
-        <p className="text-sm text-slate-500">Yuklanmoqda...</p>
+      <PageShell
+        title={t('sales:title', { defaultValue: 'Savdo va Kassa' })}
+        description={t('sales:descLoading', { defaultValue: 'Kassa tizimi' })}
+      >
+        <p className="text-sm text-slate-500">{t('common:loading', { defaultValue: 'Yuklanmoqda...' })}</p>
       </PageShell>
     )
   }
@@ -742,13 +866,13 @@ export function SalesPage() {
 
   return (
     <PageShell
-      title="Savdo va Kassa"
+      title={t('sales:title', { defaultValue: 'Savdo va Kassa' })}
       description={
         tab === 'history'
-          ? 'Barcha cheklar — qidiruv va filtrlash.'
-          : shiftOpen
-            ? 'Smena ochiq — katta assortimentli tezkor kassa terminali.'
-            : 'Smena yopiq — avval smena oching yoki tarixni ko‘ring.'
+          ? t('sales:descHistory', { defaultValue: 'Barcha cheklar — qidiruv va filtrlash.' })
+          : shiftWindowAllowed && shiftOpen
+            ? t('sales:descOpen', { defaultValue: 'Katta assortimentli tezkor kassa terminali.' })
+            : t('sales:descClosed', { defaultValue: 'Smena vaqti tashqarida yoki kassa tayyor emas.' })
       }
     >
       {/* Navigation tabs */}
@@ -769,7 +893,7 @@ export function SalesPage() {
           }`}
         >
           <ShoppingCart size={14} />
-          Kassa terminali
+          {t('sales:tabKassa', { defaultValue: 'Kassa terminali' })}
         </button>
         <button
           type="button"
@@ -783,28 +907,44 @@ export function SalesPage() {
           }`}
         >
           <History size={14} />
-          Savdo tarixi
+          {t('sales:tabHistory', { defaultValue: 'Savdo tarixi' })}
         </button>
       </div>
 
       {tab === 'kassa' ? (
         <>
-          {!shiftOpen ? (
+          {!shiftWindowAllowed ? (
             <Box className="space-y-3 text-center py-12">
               <ScanBarcode className="mx-auto text-amber-500" size={44} />
-              <p className="text-lg font-semibold text-slate-800">Ochiq smena yo‘q</p>
+              <p className="text-lg font-semibold text-slate-800 dark:text-slate-100">
+                {t('sales:notYourWindow', { defaultValue: 'Sizning smena vaqtingiz emas' })}
+              </p>
               <p className="text-sm text-slate-500 max-w-md mx-auto">
-                {shiftError || 'Savdo qilish uchun avval smena ochishingiz kerak.'}
+                {shiftWindowReason ||
+                  shiftError ||
+                  t('sales:tradeBlocked', { defaultValue: 'Hozir savdo qilish mumkin emas.' })}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <Link
-                  to="/shifts"
-                  className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 shadow-sm"
-                >
-                  Smena ochish sahifasiga
-                </Link>
                 <Button type="button" variant="secondary" onClick={() => setTab('history')}>
-                  Savdo tarixi
+                  {t('sales:tabHistory', { defaultValue: 'Savdo tarixi' })}
+                </Button>
+              </div>
+            </Box>
+          ) : !shiftOpen ? (
+            <Box className="space-y-3 text-center py-12">
+              <ScanBarcode className="mx-auto text-amber-500" size={44} />
+              <p className="text-lg font-semibold text-slate-800">
+                {t('sales:kassaNotReady', { defaultValue: 'Kassa tayyor emas' })}
+              </p>
+              <p className="text-sm text-slate-500 max-w-md mx-auto">
+                {shiftError ||
+                  t('sales:sessionFail', {
+                    defaultValue: 'Smena sessiyasini ochib bo‘lmadi. Qayta urinib ko‘ring.',
+                  })}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <Button type="button" variant="secondary" onClick={() => setTab('history')}>
+                  {t('sales:tabHistory', { defaultValue: 'Savdo tarixi' })}
                 </Button>
               </div>
             </Box>
@@ -1260,15 +1400,17 @@ export function SalesPage() {
                     {/* Payment Method Selector */}
                     <div>
                       <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        To‘lov usuli
+                        {t('sales:paymentMethod')}
                       </span>
                       <div className="grid grid-cols-2 min-[380px]:grid-cols-4 gap-1">
                         {(
                           [
-                            ['cash', 'Naqd', Banknote],
-                            ['card', 'Karta', CreditCard],
-                            ['mixed', 'Aralash', WalletCards],
-                            ...(canCredit ? ([['credit', 'Nasiya', RotateCcw]] as const) : []),
+                            ['cash', t('sales:pay.cash'), Banknote],
+                            ['card', t('sales:pay.card'), CreditCard],
+                            ['mixed', t('sales:pay.mixed'), WalletCards],
+                            ...(canCredit
+                              ? ([['credit', t('sales:pay.credit'), RotateCcw]] as const)
+                              : []),
                           ] as const
                         ).map(([value, label, Icon]) => (
                           <button
@@ -1505,7 +1647,7 @@ export function SalesPage() {
             type="button"
             onClick={() => setSnackbar(null)}
             className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
-            aria-label="Yopish"
+            aria-label={t('common:close', { defaultValue: 'Yopish' })}
           >
             <X size={14} />
           </button>

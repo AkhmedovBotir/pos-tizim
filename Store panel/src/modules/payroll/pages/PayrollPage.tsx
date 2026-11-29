@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
 import { Pencil, Plus, Trash2, Wallet } from 'lucide-react'
 import {
@@ -71,6 +72,7 @@ function emptyForm(): FormState {
 }
 
 export function PayrollPage() {
+  const { t } = useTranslation('pages')
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
 
@@ -201,8 +203,10 @@ export function PayrollPage() {
 
   return (
     <PageShell
-      title="Ish haqi va KPI"
-      description="Har xodim uchun: faqat oylik, faqat KPI yoki ikkalasi. Hisob savdo asosida."
+      title={t('payroll.title', { defaultValue: 'Ish haqi va KPI' })}
+      description={t('payroll.description', {
+        defaultValue: 'Har xodim uchun: faqat oylik, faqat KPI yoki ikkalasi. Hisob savdo asosida.',
+      })}
     >
       <div className="space-y-4">
         {error ? (
@@ -275,7 +279,7 @@ export function PayrollPage() {
 
         <Box title="Davr hisobi">
           {loading ? (
-            <p className="text-sm text-slate-500">Yuklanmoqda...</p>
+            <p className="text-sm text-slate-500">{t('common:loading')}</p>
           ) : !calc?.people.length ? (
             <p className="text-sm text-slate-500">
               Hali profil yo‘q. «Profil qo‘shish» orqali xodimga rejim belgilang.

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   ChevronDown,
   ChevronRight,
@@ -41,6 +42,8 @@ const emptySubState = (): SubState => ({
 })
 
 export function CategoriesPage() {
+  const { t } = useTranslation('common')
+
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -198,7 +201,7 @@ export function CategoriesPage() {
           </label>
         </div>
 
-        {loading ? <p className="text-sm text-slate-500">Yuklanmoqda...</p> : null}
+        {loading ? <p className="text-sm text-slate-500">{t('common:loading')}</p> : null}
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
 
         {!loading && !error ? (
@@ -299,7 +302,7 @@ export function CategoriesPage() {
                       </div>
 
                       {sub?.loading ? (
-                        <p className="px-2 py-3 text-sm text-slate-500">Yuklanmoqda...</p>
+                        <p className="px-2 py-3 text-sm text-slate-500">{t('common:loading')}</p>
                       ) : null}
                       {sub?.error ? (
                         <p className="px-2 py-3 text-sm text-rose-600">{sub.error}</p>

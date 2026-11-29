@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router-dom'
 import { CloudOff, RefreshCw, Trash2, Wifi, WifiOff } from 'lucide-react'
 import { useAuth } from '@/shared/auth/AuthContext'
@@ -19,6 +20,7 @@ function money(n: number) {
 }
 
 export function OfflinePage() {
+  const { t } = useTranslation('pages')
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
   const { online, pending, syncing, syncNow, refresh, lastError } = useOffline()
@@ -39,8 +41,10 @@ export function OfflinePage() {
 
   return (
     <PageShell
-      title="Oflayn rejim"
-      description="Internet uzilganda savdolar mahalliy navbatda saqlanadi, qaytgach sinxronlanadi."
+      title={t('offline.title', { defaultValue: 'Oflayn rejim' })}
+      description={t('offline.description', {
+        defaultValue: 'Internet uzilganda savdolar mahalliy navbatda saqlanadi, qaytgach sinxronlanadi.',
+      })}
     >
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">

@@ -7,20 +7,7 @@ import { Input } from '@/shared/ui/Input'
 import { Pagination } from '@/shared/ui/Pagination'
 import { Modal } from '@/shared/ui/Modal'
 import { SaleReceiptModal } from '@/modules/ereceipt/components/SaleReceiptModal'
-
-const STATUS_LABEL: Record<string, string> = {
-  completed: 'Yakunlangan',
-  partially_returned: 'Qisman qaytarilgan',
-  returned: 'To‘liq qaytarilgan',
-  cancelled: 'Bekor',
-}
-
-const PAY_LABEL: Record<string, string> = {
-  cash: 'Naqd',
-  card: 'Karta',
-  mixed: 'Aralash',
-  credit: 'Nasiya',
-}
+import { useTranslation } from 'react-i18next'
 
 function money(n: number) {
   return n.toLocaleString('uz-UZ', { maximumFractionDigits: 2 })
@@ -46,6 +33,22 @@ export function SalesHistorySection({
   canReturn = false,
   canCancel = false,
 }: Props) {
+  const { t } = useTranslation(['common', 'sales'])
+  const statusLabel: Record<string, string> = {
+    completed: t('sales:status.completed', { defaultValue: 'Yakunlangan' }),
+    partially_returned: t('sales:status.partially_returned', {
+      defaultValue: 'Qisman qaytarilgan',
+    }),
+    returned: t('sales:status.returned', { defaultValue: 'To‘liq qaytarilgan' }),
+    cancelled: t('sales:status.cancelled', { defaultValue: 'Bekor' }),
+  }
+  const payLabel: Record<string, string> = {
+    cash: t('sales:pay.cash', { defaultValue: 'Naqd' }),
+    card: t('sales:pay.card', { defaultValue: 'Karta' }),
+    mixed: t('sales:pay.mixed', { defaultValue: 'Aralash' }),
+    credit: t('sales:pay.credit', { defaultValue: 'Nasiya' }),
+  }
+
   const [items, setItems] = useState<Sale[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -157,7 +160,7 @@ export function SalesHistorySection({
         ) : null}
 
         {loading ? (
-          <p className="py-8 text-center text-sm text-slate-500">Yuklanmoqda...</p>
+          <p className="py-8 text-center text-sm text-slate-500">{t('common:loading')}</p>
         ) : items.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-500">Savdo topilmadi</p>
         ) : (
@@ -197,7 +200,7 @@ export function SalesHistorySection({
                     </td>
                     <td className="px-2 py-2.5 text-slate-600">{sale.sold_by_name}</td>
                     <td className="px-2 py-2.5 text-slate-600">
-                      {PAY_LABEL[sale.payment_method] ?? sale.payment_method}
+                      {payLabel[sale.payment_method] ?? sale.payment_method}
                     </td>
                     <td className="px-2 py-2.5">
                       <span
@@ -211,7 +214,7 @@ export function SalesHistorySection({
                                 : 'bg-emerald-50 text-emerald-800'
                         }`}
                       >
-                        {STATUS_LABEL[sale.status] ?? sale.status}
+                        {statusLabel[sale.status] ?? sale.status}
                       </span>
                     </td>
                     <td className="px-2 py-2.5 text-right font-semibold text-slate-900">
@@ -301,7 +304,7 @@ export function SalesHistorySection({
           <div className="space-y-3 text-sm">
             <p className="text-slate-600">
               {detail.sold_by_name} · {new Date(detail.created_at).toLocaleString('uz-UZ')} ·{' '}
-              {PAY_LABEL[detail.payment_method] ?? detail.payment_method}
+              {payLabel[detail.payment_method] ?? detail.payment_method}
             </p>
             <ul className="divide-y divide-slate-100">
               {detail.lines.map((l) => (

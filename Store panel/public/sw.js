@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pos-store-v1'
+const CACHE_NAME = 'pos-store-v2'
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -9,11 +9,22 @@ const STATIC_ASSETS = [
   '/icons/apple-touch-icon.png',
 ]
 
+function canCacheRequest(request) {
+  try {
+    const url = new URL(request.url)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+    if (request.method !== 'GET') return false
+    return true
+  } catch {
+    return false
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(STATIC_ASSETS).catch(() => {})
-    })
+    }),
   )
   self.skipWaiting()
 })
@@ -26,46 +37,57 @@ self.addEventListener('activate', (event) => {
           if (key !== CACHE_NAME) {
             return caches.delete(key)
           }
-        })
+        }),
       )
-    })
+    }),
   )
   self.clients.claim()
 })
 
 self.addEventListener('fetch', (event) => {
   const { request } = event
+
+  // chrome-extension://, blob:, data: va h.k. — Cache API qo‘llamaydi
+  if (!canCacheRequest(request)) {
+    return
+  }
+
   const url = new URL(request.url)
 
-  // API calls: Network-first
+  // API: Network-first (SW aralashmasin)
   if (
     url.pathname.startsWith('/api') ||
-    url.hostname.includes('api.milliycrm.uz') ||
+    url.hostname.includes('api.chek24.uz') ||
+    url.hostname === 'localhost' ||
+    url.hostname === '127.0.0.1' ||
     url.port === '8000' ||
     url.port === '8005'
   ) {
     return
   }
 
-  // Navigation requests: Network-first with offline fallback to index.html
+  // Navigation: Network-first + offline fallback
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => {
-        return caches.match('/index.html')
-      })
+      fetch(request).catch(() => caches.match('/index.html')),
     )
     return
   }
 
-  // Static assets: Stale-While-Revalidate
+  // Static: Stale-While-Revalidate
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       const fetchPromise = fetch(request)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+          if (
+            networkResponse &&
+            networkResponse.status === 200 &&
+            networkResponse.type === 'basic' &&
+            canCacheRequest(request)
+          ) {
             const responseToCache = networkResponse.clone()
             caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, responseToCache)
+              cache.put(request, responseToCache).catch(() => {})
             })
           }
           return networkResponse
@@ -73,7 +95,6 @@ self.addEventListener('fetch', (event) => {
         .catch(() => cachedResponse)
 
       return cachedResponse || fetchPromise
-    })
+    }),
   )
 })
-

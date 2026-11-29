@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import {
   LayoutDashboard,
   Building2,
@@ -13,14 +14,24 @@ import {
 import { useAuth } from '@/shared/auth/AuthContext'
 
 const nav = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/admins', label: 'Adminlar', icon: Users, end: false },
-  { to: '/tenants', label: 'Do‘konlar', icon: Building2, end: false },
-  { to: '/categories', label: 'Kategoriyalar', icon: FolderTree, end: false },
-  { to: '/products', label: 'Mahsulotlar', icon: Package, end: false },
-  { to: '/modules', label: 'Modullar', icon: Puzzle, end: false },
-  { to: '/settings', label: 'Sozlamalar', icon: Settings, end: false },
-]
+  { to: '/', labelKey: 'dashboard', icon: LayoutDashboard, end: true },
+  { to: '/admins', labelKey: 'admins', icon: Users, end: false },
+  { to: '/tenants', labelKey: 'tenants', icon: Building2, end: false },
+  { to: '/categories', labelKey: 'categories', icon: FolderTree, end: false },
+  { to: '/products', labelKey: 'products', icon: Package, end: false },
+  { to: '/modules', labelKey: 'modules', icon: Puzzle, end: false },
+  { to: '/settings', labelKey: 'settings', icon: Settings, end: false },
+] as const
+
+const NAV_DEFAULTS: Record<(typeof nav)[number]['labelKey'], string> = {
+  dashboard: 'Dashboard',
+  admins: 'Adminlar',
+  tenants: 'Do‘konlar',
+  categories: 'Kategoriyalar',
+  products: 'Mahsulotlar',
+  modules: 'Modullar',
+  settings: 'Sozlamalar',
+}
 
 type SidebarProps = {
   open: boolean
@@ -28,6 +39,8 @@ type SidebarProps = {
 }
 
 export function Sidebar({ open, onToggle }: SidebarProps) {
+  const { t: tNav } = useTranslation('nav')
+  const { t: tAuth } = useTranslation('auth')
   const { admin } = useAuth()
 
   return (
@@ -40,9 +53,11 @@ export function Sidebar({ open, onToggle }: SidebarProps) {
         {open ? (
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
-              POS Admin
+              {tAuth('posAdmin', { defaultValue: 'POS Admin' })}
             </p>
-            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Platform Panel</p>
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {tAuth('platformPanel', { defaultValue: 'Platform Panel' })}
+            </p>
           </div>
         ) : (
           <span className="mx-auto grid h-9 w-9 place-items-center rounded-xl bg-emerald-600 text-sm font-bold text-white shadow-xs">
@@ -53,7 +68,11 @@ export function Sidebar({ open, onToggle }: SidebarProps) {
           type="button"
           onClick={onToggle}
           className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-          aria-label={open ? "Sidebar yopish" : "Sidebar ochish"}
+          aria-label={
+            open
+              ? tAuth('sidebarClose', { defaultValue: 'Sidebar yopish' })
+              : tAuth('sidebarOpen', { defaultValue: 'Sidebar ochish' })
+          }
         >
           {open ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
         </button>
@@ -62,6 +81,7 @@ export function Sidebar({ open, onToggle }: SidebarProps) {
       <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3">
         {nav.map((item) => {
           const Icon = item.icon
+          const label = tNav(item.labelKey, { defaultValue: NAV_DEFAULTS[item.labelKey] })
           return (
             <NavLink
               key={item.to}
@@ -76,7 +96,7 @@ export function Sidebar({ open, onToggle }: SidebarProps) {
               }
             >
               <Icon size={18} className="shrink-0" />
-              {open ? item.label : null}
+              {open ? label : null}
             </NavLink>
           )
         })}

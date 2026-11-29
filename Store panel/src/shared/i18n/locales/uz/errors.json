@@ -1,0 +1,11 @@
+{
+  "generic": "Xato yuz berdi",
+  "network": "Tarmoq xatosi",
+  "unauthorized": "Sessiya yaroqsiz",
+  "forbidden": "Ruxsat yo‘q",
+  "notFound": "Topilmadi",
+  "api": "API xato {{status}}",
+  "loadFailed": "Yuklash xatosi",
+  "saveFailed": "Saqlash xatosi",
+  "deleteFailed": "O‘chirish xatosi"
+}

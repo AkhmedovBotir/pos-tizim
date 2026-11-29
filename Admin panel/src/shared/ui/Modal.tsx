@@ -43,7 +43,7 @@ export function Modal({ open, title, description, onClose, children, size = 'md'
           <motion.button
             type="button"
             aria-label="Yopish"
-            className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-black/55 backdrop-blur-[3px] dark:bg-black/70"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -57,19 +57,21 @@ export function Modal({ open, title, description, onClose, children, size = 'md'
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.98 }}
             transition={{ duration: 0.2 }}
-            className={`relative z-10 w-full ${widths[size]} rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10`}
+            className={`relative z-10 w-full ${widths[size]} rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 dark:border-[var(--color-border)] dark:bg-[var(--color-surface)] dark:shadow-black/50`}
           >
-            <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-[var(--color-border)]">
               <div>
-                <h2 id="modal-title" className="text-lg font-semibold text-slate-900">
+                <h2 id="modal-title" className="text-lg font-semibold text-slate-900 dark:text-slate-50">
                   {title}
                 </h2>
-                {description ? <p className="mt-0.5 text-sm text-slate-500">{description}</p> : null}
+                {description ? (
+                  <p className="mt-0.5 text-sm text-slate-500 dark:text-[var(--color-muted)]">{description}</p>
+                ) : null}
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-[var(--color-surface-hover)] dark:hover:text-slate-100"
               >
                 <X size={18} />
               </button>

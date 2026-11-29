@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
 import {
   Brain,
   Briefcase,
@@ -30,11 +31,11 @@ type SidebarProps = {
 
 const GROUP_ORDER: ModuleGroup[] = ['Operatsion', 'Moliya', 'Kengaytirish', 'AI']
 
-const GROUP_META: Record<ModuleGroup, { label: string; icon: LucideIcon }> = {
-  Operatsion: { label: 'Operatsion', icon: Briefcase },
-  Moliya: { label: 'Moliya va boshqaruv', icon: Wallet },
-  Kengaytirish: { label: 'Kengaytirish', icon: Puzzle },
-  AI: { label: 'Sun’iy intellekt', icon: Brain },
+const GROUP_META: Record<ModuleGroup, { labelKey: string; icon: LucideIcon }> = {
+  Operatsion: { labelKey: 'groups.Operatsion', icon: Briefcase },
+  Moliya: { labelKey: 'groups.Moliya', icon: Wallet },
+  Kengaytirish: { labelKey: 'groups.Kengaytirish', icon: Puzzle },
+  AI: { labelKey: 'groups.AI', icon: Brain },
 }
 
 function isModuleActive(pathname: string, modPath: string): boolean {
@@ -43,10 +44,14 @@ function isModuleActive(pathname: string, modPath: string): boolean {
 }
 
 export function Sidebar({ open, onToggle, onNavigate }: SidebarProps) {
+  const { t } = useTranslation(['layout', 'nav', 'common'])
   const { tenant, employee, actor, modules, moduleHotkeys } = useAuth()
   const { pathname } = useLocation()
   const granted = getGrantedModules(modules)
   const grouped = groupModules(granted)
+  const moduleLabel = (id: string, fallback: string) => t(`nav:module.${id}`, { defaultValue: fallback })
+  const groupLabel = (group: ModuleGroup) =>
+    t(`layout:${GROUP_META[group].labelKey}`, { defaultValue: group })
 
   const visibleGroups = GROUP_ORDER.filter((g) => (grouped[g]?.length ?? 0) > 0)
 
@@ -141,7 +146,7 @@ export function Sidebar({ open, onToggle, onNavigate }: SidebarProps) {
               <button
                 type="button"
                 onClick={() => toggleGroup(group)}
-                title={meta.label}
+                title={groupLabel(group)}
                 aria-expanded={isExpanded}
                 className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
                   hasActiveChild
@@ -159,7 +164,7 @@ export function Sidebar({ open, onToggle, onNavigate }: SidebarProps) {
                     }`}
                   />
                   {open ? (
-                    <span className="line-clamp-2 break-words leading-snug">{meta.label}</span>
+                    <span className="line-clamp-2 break-words leading-snug">{groupLabel(group)}</span>
                   ) : null}
                 </span>
                 {open ? (
@@ -207,7 +212,7 @@ export function Sidebar({ open, onToggle, onNavigate }: SidebarProps) {
                             key={mod.id}
                             to={mod.path}
                             onClick={() => onNavigate?.()}
-                            title={`${mod.name}${hotkey ? ` (${hotkey})` : ''}`}
+                            title={`${moduleLabel(mod.id, mod.name)}${hotkey ? ` (${hotkey})` : ''}`}
                             className={({ isActive }) =>
                               `flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors ${
                                 isActive
@@ -220,7 +225,7 @@ export function Sidebar({ open, onToggle, onNavigate }: SidebarProps) {
                               <Icon size={16} className="shrink-0" />
                               {open ? (
                                 <span className="line-clamp-2 break-words leading-snug">
-                                  {mod.name}
+                                  {moduleLabel(mod.id, mod.name)}
                                 </span>
                               ) : null}
                             </span>

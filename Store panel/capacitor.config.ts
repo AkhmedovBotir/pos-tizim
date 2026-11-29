@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   server: {
     androidScheme: 'https',
-    hostname: 'store.milliycrm.uz',
+    hostname: 'store.chek24.uz',
     cleartext: true,
   },
   android: {

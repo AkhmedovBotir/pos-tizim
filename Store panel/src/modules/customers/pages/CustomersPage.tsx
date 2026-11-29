@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
 import { Eye, Gift, Plus, Search, Settings2, Star, UserRound } from 'lucide-react'
 import {
@@ -36,6 +37,7 @@ function num(v: string | number | null | undefined) {
 }
 
 export function CustomersPage() {
+  const { t } = useTranslation('pages')
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
 
@@ -212,8 +214,10 @@ export function CustomersPage() {
 
   return (
     <PageShell
-      title="Mijozlar va sodiqlik"
-      description="CRM, ball yig‘ish va yechish sozlamalari."
+      title={t('customers.title', { defaultValue: 'Mijozlar va sodiqlik' })}
+      description={t('customers.description', {
+        defaultValue: 'CRM, ball yig‘ish va yechish sozlamalari.',
+      })}
       actions={
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => void openSettings()}>
@@ -282,7 +286,7 @@ export function CustomersPage() {
         ) : null}
 
         {loading ? (
-          <p className="text-sm text-slate-500">Yuklanmoqda...</p>
+          <p className="text-sm text-slate-500">{t('common:loading')}</p>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-10 text-slate-500">
             <UserRound size={28} className="text-slate-300" />
@@ -304,7 +308,19 @@ export function CustomersPage() {
               <tbody>
                 {items.map(({ customer: c, sales_count, sales_total }) => (
                   <tr key={c.id} className="border-b border-slate-50 hover:bg-slate-50/80">
-                    <td className="px-2 py-2.5 font-medium text-slate-800">{c.name}</td>
+                    <td className="px-2 py-2.5 font-medium text-slate-800">
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        {c.name}
+                        {c.telegram_chat_id ? (
+                          <span
+                            className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800"
+                            title={`Telegram: ${c.telegram_chat_id}`}
+                          >
+                            TG
+                          </span>
+                        ) : null}
+                      </span>
+                    </td>
                     <td className="px-2 py-2.5 text-slate-600">{c.phone || '—'}</td>
                     <td className="px-2 py-2.5 font-medium text-amber-700">
                       {money(num(c.loyalty_points))}

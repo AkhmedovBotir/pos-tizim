@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
 import {
   Banknote,
@@ -21,6 +22,7 @@ import { useAuth } from '@/shared/auth/AuthContext'
 import { PageShell } from '@/shared/ui/PageShell'
 import { Box } from '@/shared/ui/Box'
 import { Button } from '@/shared/ui/Button'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { AllSalesTab } from '../components/AllSalesTab'
 
 const MODULE_ID = '07'
@@ -63,6 +65,7 @@ const PAY_COLOR: Record<string, string> = {
 }
 
 export function ReportsPage() {
+  const { t } = useTranslation('pages')
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
 
@@ -125,8 +128,11 @@ export function ReportsPage() {
 
   return (
     <PageShell
-      title="Hisobotlar va tahlil"
-      description="Savdo ko‘rsatkichlari, tahliliy grafiklar, barcha savdolar jurnali va Excel eksport markazi."
+      title={t('reports.title', { defaultValue: 'Hisobotlar va tahlil' })}
+      description={t('reports.description', {
+        defaultValue:
+          'Savdo ko‘rsatkichlari, tahliliy grafiklar, barcha savdolar jurnali va Excel eksport markazi.',
+      })}
     >
       {/* 2 ta Tab Navigation */}
       <div className="mb-4 flex items-center gap-2 border-b border-slate-200">
@@ -218,6 +224,12 @@ export function ReportsPage() {
               <Button type="button" variant="secondary" disabled={loading} onClick={() => void load()}>
                 Yangilash
               </Button>
+              <ExcelExportButton
+                scope="summary"
+                filters={{ date_from: dateFrom, date_to: dateTo }}
+                label="Excel eksport"
+                readyLabel="Excelni yuklab olish"
+              />
             </div>
           </Box>
 
@@ -226,22 +238,15 @@ export function ReportsPage() {
           ) : null}
 
           {loading && !summary ? (
-            <p className="text-sm text-slate-500">Yuklanmoqda...</p>
+            <p className="text-sm text-slate-500">{t('common:loading')}</p>
           ) : summary ? (
             <>
-              <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <StatCard
-                  icon={<TrendingUp size={18} />}
-                  label="Sof savdo"
-                  value={`${money(num(summary.net_sales))} so‘m`}
-                  hint={`${summary.sales_count} ta chek · o‘rtacha ${money(num(summary.avg_ticket))}`}
-                  tone="emerald"
-                />
+              <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
                 <StatCard
                   icon={<Banknote size={18} />}
                   label="Jami savdo"
                   value={`${money(num(summary.sales_total))} so‘m`}
-                  hint={`Chegirma: ${money(num(summary.discount_total))}`}
+                  hint={`Chegirma: ${money(num(summary.discount_total))} · ${summary.sales_count} chek`}
                   tone="slate"
                 />
                 <StatCard
@@ -250,6 +255,27 @@ export function ReportsPage() {
                   value={`${money(num(summary.returns_total))} so‘m`}
                   hint={`${summary.returns_count} ta vozvrat`}
                   tone="rose"
+                />
+                <StatCard
+                  icon={<TrendingUp size={18} />}
+                  label="Sof savdo"
+                  value={`${money(num(summary.net_sales))} so‘m`}
+                  hint={`Jami − qaytarish · o‘rt. ${money(num(summary.avg_ticket))}`}
+                  tone="emerald"
+                />
+                <StatCard
+                  icon={<Package size={18} />}
+                  label="Tannarx"
+                  value={`${money(num(summary.cost_total))} so‘m`}
+                  hint="Sotilgan mahsulot kelish narxi"
+                  tone="slate"
+                />
+                <StatCard
+                  icon={<Wallet size={18} />}
+                  label="Sof foyda"
+                  value={`${money(num(summary.gross_profit))} so‘m`}
+                  hint="Sof savdo − tannarx"
+                  tone={num(summary.gross_profit) >= 0 ? 'emerald' : 'rose'}
                 />
                 <StatCard
                   icon={<Wallet size={18} />}

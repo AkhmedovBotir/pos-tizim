@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
 import { Pencil, Plus, Trash2, Users } from 'lucide-react'
 import { api, type Employee, type RoleOption } from '@/shared/lib/api'
@@ -12,6 +13,7 @@ import { EmployeeDeleteModal } from '@/modules/employees/components/EmployeeDele
 const MODULE_ID = '06'
 
 export function EmployeesPage() {
+  const { t } = useTranslation('pages')
   const { tenant, hasModule } = useAuth()
   const [employees, setEmployees] = useState<Employee[]>([])
   const [roles, setRoles] = useState<RoleOption[]>([])
@@ -68,8 +70,10 @@ export function EmployeesPage() {
 
   return (
     <PageShell
-      title="Xodimlar"
-      description="Xodimlarga platformadagi rollarni biriktiring."
+      title={t('employees.title', { defaultValue: 'Xodimlar' })}
+      description={t('employees.description', {
+        defaultValue: 'Xodimlarga platformadagi rollarni biriktiring.',
+      })}
       actions={
         <Button onClick={openCreate} disabled={!roles.length && !loading}>
           <Plus size={16} />
@@ -78,7 +82,7 @@ export function EmployeesPage() {
       }
     >
       <Box title="Ro‘yxat" actions={<Users size={18} className="text-emerald-600" />}>
-        {loading ? <p className="text-sm text-slate-500">Yuklanmoqda...</p> : null}
+        {loading ? <p className="text-sm text-slate-500">{t('common:loading')}</p> : null}
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
 
         {!loading && !error && !roles.length ? (

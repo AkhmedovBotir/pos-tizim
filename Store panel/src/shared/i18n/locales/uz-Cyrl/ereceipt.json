@@ -1,0 +1,20 @@
+{
+  "product": "Маҳсулот",
+  "qty": "Сони",
+  "price": "Нархи",
+  "lineTotal": "Жами",
+  "grandTotal": "ЖАМИ ТЎЛОВ:",
+  "paymentType": "Тўлов тури:",
+  "discount": "Чегирма:",
+  "cash": "Қабул қилинди:",
+  "card": "Карта:",
+  "change": "Қайтим:",
+  "customer": "Мижоз:",
+  "noItems": "Маҳсулот йўқ",
+  "electronicReceipt": "Электрон чек",
+  "sum": "сўм",
+  "thanks": "Харидингиз учун раҳмат!",
+  "seller": "Сотувчи: {{name}}",
+  "noReceipt": "Чек йўқ",
+  "previewCaption": "Қошида дизайн · {{mm}} мм"
+}

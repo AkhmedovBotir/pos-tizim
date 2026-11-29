@@ -1,4 +1,7 @@
+import i18n from '@/shared/i18n'
 import { API_BASE } from './config'
+import { getStoredLocale } from '@/shared/i18n/locales'
+import { redirectToLogin } from './authFlash'
 const TOKEN_KEY = 'pos_store_token'
 const BRANCH_KEY = 'pos_store_branch_id'
 
@@ -7,6 +10,7 @@ export type StoreActor = 'owner' | 'employee'
 
 export type StoreTenant = {
   id: number
+  store_code?: string | null
   name: string
   phone: string
   city: string
@@ -144,6 +148,7 @@ export type ShiftStatus = 'open' | 'closed'
 export type Shift = {
   id: number
   tenant_id: number
+  branch_id?: number
   opened_by_actor: string
   opened_by_id: number | null
   opened_by_name: string
@@ -156,6 +161,7 @@ export type Shift = {
   difference: string | number | null
   note: string | null
   status: ShiftStatus
+  template_id?: number | null
   opened_at: string
   closed_at: string | null
 }
@@ -163,11 +169,54 @@ export type Shift = {
 export type ShiftOpenInput = {
   opening_cash: number
   note?: string | null
+  template_id?: number | null
 }
 
 export type ShiftCloseInput = {
   closing_cash: number
   note?: string | null
+}
+
+export type ShiftTemplateEmployee = {
+  employee_id: number
+  employee_name: string
+}
+
+export type ShiftTemplate = {
+  id: number
+  tenant_id: number
+  branch_id: number
+  name: string
+  start_time: string
+  end_time: string
+  is_active: boolean
+  employee_ids: number[]
+  employees: ShiftTemplateEmployee[]
+  created_at: string
+  updated_at: string
+}
+
+export type ShiftTemplateCreateInput = {
+  name: string
+  start_time: string
+  end_time: string
+  is_active?: boolean
+  employee_ids?: number[]
+}
+
+export type ShiftTemplateUpdateInput = {
+  name?: string
+  start_time?: string
+  end_time?: string
+  is_active?: boolean
+}
+
+export type ShiftAccess = {
+  allowed: boolean
+  reason: string | null
+  active_template: ShiftTemplate | null
+  current_shift: Shift | null
+  local_time: string | null
 }
 
 export type Paginated<T> = {
@@ -191,6 +240,8 @@ export type CatalogProduct = {
   id: number
   mxik_code: string
   name: string
+  name_uz?: string | null
+  name_ru?: string | null
   barcode: string | null
   brand: string | null
   attribute: string | null
@@ -214,7 +265,7 @@ export const stockImageSrc = catalogImageSrc
 /** Gateway orqali chek logo (/sales/ereceipt/media/... yoki /sales/media/...) */
 export function ereceiptImageSrc(url: string): string {
   if (!url) return ''
-  if (url.startsWith('http')) return url
+  if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('http')) return url
   return `${API_BASE}${url.startsWith('/') ? url : `/${url}`}`
 }
 
@@ -268,6 +319,17 @@ export type EreceiptSettings = {
   sms_provider_note: string | null
   telegram_bot_token: string | null
   telegram_chat_hint: string | null
+  sms_on_sale: boolean
+  sms_on_credit: boolean
+  sms_on_debt_due: boolean
+  sms_on_debt_paid: boolean
+  sms_debt_due_days: number
+  sms_tpl_credit: string | null
+  sms_tpl_debt_due: string | null
+  sms_tpl_receipt: string | null
+  sms_tpl_debt_paid: string | null
+  sms_receipt_base_url: string | null
+  sms_gateway_ready: boolean
   paper_width_mm: number
   logo_url: string | null
   logo_width_percent: number
@@ -319,6 +381,10 @@ export type ReceiptTicketData = {
   footer_lines: string[]
   show_items: boolean
   show_totals: boolean
+  locale?: string
+  market_url?: string | null
+  qr_caption?: string | null
+  qr_image_data_url?: string | null
 }
 
 export type ReceiptPreview = {
@@ -363,6 +429,10 @@ export type StockListParams = {
   page_size?: number
   q?: string
   low_only?: boolean
+  in_stock_only?: boolean
+  active_only?: boolean
+  /** POS: catalog rasm sync o‘tkazib yuborish */
+  skip_images?: boolean
 }
 
 export type StockLinkInput = {
@@ -421,6 +491,54 @@ export type Receipt = {
   lines: ReceiptLine[]
 }
 
+export type AgentDraftLine = {
+  id: number
+  product_id: number | null
+  product_name: string
+  product_barcode: string | null
+  qty: string | number
+  buy_price: string | number | null
+  sell_price: string | number | null
+  sort_order: number
+}
+
+export type AgentDraft = {
+  id: number
+  tenant_id: number
+  branch_id: number
+  status: string
+  input_mode: string
+  telegram_user_id: string | null
+  telegram_chat_id: string | null
+  telegram_username: string | null
+  note: string | null
+  raw_transcript: string | null
+  created_at: string
+  reviewed_at: string | null
+  reviewed_by_name: string | null
+  receipt_id: number | null
+  lines: AgentDraftLine[]
+}
+
+export type AgentDraftPage = {
+  items: AgentDraft[]
+  total: number
+  page: number
+  page_size: number
+  pages: number
+}
+
+export type AgentDraftLineUpdate = {
+  id?: number | null
+  product_id?: number | null
+  product_name: string
+  product_barcode?: string | null
+  qty: number
+  buy_price?: number | null
+  sell_price?: number | null
+  sort_order?: number
+}
+
 export type Supplier = {
   id: number
   tenant_id: number
@@ -452,80 +570,6 @@ export type SupplierUpdateInput = {
   is_active?: boolean
 }
 
-export type SupplySuggestion = {
-  stock_item_id: number
-  product_id: number
-  product_name: string
-  product_barcode: string | null
-  qty: string | number
-  min_qty: string | number
-  buy_price: string | number | null
-  sold_qty: string | number
-  daily_avg: string | number
-  suggested_qty: string | number
-  reason: 'low' | 'sales' | 'both' | string
-}
-
-export type SupplySuggestions = {
-  days: number
-  cover_days: number
-  sales_ok: boolean
-  items: SupplySuggestion[]
-}
-
-export type SupplyOrderStatus = 'draft' | 'ordered' | 'received' | 'cancelled'
-
-export type SupplyOrderLine = {
-  id: number
-  stock_item_id: number | null
-  product_id: number
-  product_name: string
-  qty: string | number
-  buy_price: string | number | null
-}
-
-export type SupplyOrder = {
-  id: number
-  tenant_id: number
-  supplier_id: number | null
-  supplier_name: string | null
-  status: SupplyOrderStatus | string
-  note: string | null
-  receipt_id: number | null
-  lines_count: number
-  lines_total: string | number
-  created_by_actor: string
-  created_by_id: number | null
-  created_by_name: string
-  created_at: string
-  updated_at: string
-  ordered_at: string | null
-  received_at: string | null
-  lines: SupplyOrderLine[]
-}
-
-export type SupplyOrderPage = Paginated<SupplyOrder>
-
-export type SupplyOrderLineInput = {
-  stock_item_id?: number | null
-  product_id: number
-  product_name?: string | null
-  qty: number
-  buy_price?: number | null
-}
-
-export type SupplyOrderCreateInput = {
-  supplier_id?: number | null
-  note?: string | null
-  lines: SupplyOrderLineInput[]
-}
-
-export type SupplyOrderUpdateInput = {
-  supplier_id?: number | null
-  note?: string | null
-  lines?: SupplyOrderLineInput[]
-}
-
 export type PaymentMethod = 'cash' | 'card' | 'mixed' | 'credit'
 
 export type SaleLine = {
@@ -545,6 +589,7 @@ export type SaleLine = {
 export type Sale = {
   id: number
   tenant_id: number
+  branch_id?: number
   shift_id: number
   sold_by_actor: string
   sold_by_id: number | null
@@ -561,13 +606,14 @@ export type Sale = {
   customer_name?: string | null
   note: string | null
   status: string
+  client_uuid?: string | null
   created_at: string
   returned_amount?: string | number
   lines: SaleLine[]
 }
 
 export type SaleCreateInput = {
-  lines: { stock_item_id: number; qty: number }[]
+  lines: { stock_item_id: number; qty: number; unit_price?: number }[]
   payment_method: PaymentMethod
   cash_amount?: number
   card_amount?: number
@@ -630,6 +676,8 @@ export type Customer = {
   total_charged: string | number
   total_paid: string | number
   loyalty_points?: string | number
+  telegram_chat_id?: string | null
+  telegram_linked_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -731,12 +779,80 @@ export type Reservation = {
   courier_assigned_at?: string | null
   note: string | null
   lines_count: number
+  created_by_actor?: string
   created_by_name: string
   created_at: string
   updated_at: string
   confirmed_at: string | null
   fulfilled_at: string | null
   lines: ReservationLine[]
+}
+
+export type MarketTemplateId =
+  | 'classic'
+  | 'modern'
+  | 'compact'
+  | 'gallery'
+  | 'minimal'
+
+export type MarketTemplateInfo = {
+  id: MarketTemplateId
+  name: string
+  description: string
+}
+
+export type MarketSettings = {
+  tenant_id: number
+  branch_id: number
+  is_enabled: boolean
+  slug: string | null
+  template: string
+  title: string | null
+  tagline: string | null
+  phone: string | null
+  address: string | null
+  welcome_text: string | null
+  auto_confirm: boolean
+  show_stock_qty: boolean
+  public_path: string | null
+  updated_at?: string | null
+}
+
+export type MarketProduct = {
+  stock_item_id: number
+  product_id: number
+  name: string
+  barcode: string | null
+  image_url: string | null
+  sell_price: string | number
+  qty: string | number | null
+}
+
+export type MarketPublic = {
+  slug: string
+  title: string
+  tagline: string | null
+  phone: string | null
+  address: string | null
+  welcome_text: string | null
+  template: string
+  show_stock_qty: boolean
+  products: MarketProduct[]
+}
+
+export type MarketOrderInput = {
+  first_name: string
+  last_name: string
+  customer_phone: string
+  note?: string | null
+  lines: { stock_item_id: number; qty: number }[]
+}
+
+export type MarketOrderResult = {
+  reservation_id: number
+  status: string
+  subtotal: string | number
+  message: string
 }
 
 export type ReservationPage = Paginated<Reservation> & {
@@ -762,66 +878,6 @@ export type ReservationCreateInput = {
   note?: string | null
   confirm?: boolean
   lines: ReservationLineInput[]
-}
-
-export type MarketTemplateId = 'classic' | 'modern' | 'compact'
-
-export type MarketTemplateInfo = {
-  id: MarketTemplateId
-  name: string
-  description: string
-}
-
-export type MarketSettings = {
-  tenant_id: number
-  is_enabled: boolean
-  slug: string | null
-  template: MarketTemplateId | string
-  title: string | null
-  tagline: string | null
-  phone: string | null
-  address: string | null
-  welcome_text: string | null
-  auto_confirm: boolean
-  show_stock_qty: boolean
-  public_path: string | null
-  updated_at?: string | null
-}
-
-export type PublicMarketProduct = {
-  stock_item_id: number
-  product_id: number
-  name: string
-  barcode: string | null
-  image_url?: string | null
-  sell_price: string | number
-  qty: string | number | null
-}
-
-export type PublicMarket = {
-  slug: string
-  title: string
-  tagline: string | null
-  phone: string | null
-  address: string | null
-  welcome_text: string | null
-  template: MarketTemplateId | string
-  show_stock_qty: boolean
-  products: PublicMarketProduct[]
-}
-
-export type PublicMarketOrderInput = {
-  customer_name: string
-  customer_phone?: string | null
-  note?: string | null
-  lines: { stock_item_id: number; qty: number }[]
-}
-
-export type PublicMarketOrderResult = {
-  reservation_id: number
-  status: string
-  subtotal: string | number
-  message: string
 }
 
 export type CustomerPage = Paginated<Customer> & {
@@ -872,6 +928,8 @@ export type ReportSummary = {
   returns_count: number
   returns_total: string | number
   net_sales: string | number
+  cost_total: string | number
+  gross_profit: string | number
   credit_payments: string | number
   open_debt: string | number
   avg_ticket: string | number
@@ -968,6 +1026,8 @@ export type FinanceOverview = {
   sales_total: string | number
   returns_total: string | number
   net_sales: string | number
+  cost_total: string | number
+  gross_profit: string | number
   expenses_total: string | number
   profit: string | number
   credit_payments: string | number
@@ -1105,6 +1165,7 @@ export type DeviceSettings = {
   printer_connection: string
   paper_width_mm: number
   auto_print: boolean
+  printer_device_token?: string | null
   scanner_enabled: boolean
   scanner_name: string
   scanner_suffix: string
@@ -1127,6 +1188,63 @@ export type DeviceSettingsUpdate = Partial<{
   scanner_suffix: string
   scanner_max_interval_ms: number
 }>
+
+/** Extension sozlamalari (hozir: 24 Telegram) — sales/extensions */
+export type ExtensionSettings = {
+  tenant_id: number
+  module_id: string
+  payload: Record<string, unknown>
+  updated_at: string | null
+}
+
+export type TelegramVerifyResult = {
+  ok: boolean
+  bot_id: number | null
+  bot_username: string | null
+  bot_name: string | null
+  can_join_groups: boolean | null
+  detail: string
+  settings: ExtensionSettings | null
+}
+
+export type TelegramWebhookInfo = {
+  payload_webhook_url: string | null
+  webhook_set_at: string | null
+  polling_enabled: boolean
+  public_api_base: string | null
+  telegram: Record<string, unknown>
+}
+
+export type TelegramWebhookSetResult = {
+  ok: boolean
+  webhook_url: string | null
+  detail: string
+  settings: ExtensionSettings | null
+}
+
+export type TelegramDebtJobResult = {
+  sent: number
+  skipped: number
+  failed: number
+  no_debtors?: number
+  detail?: string | null
+  details: string[]
+}
+
+export type DebtRemindSmsItem = {
+  customer_id: number
+  name: string
+  phone: string | null
+  ok: boolean
+  detail: string | null
+}
+
+export type DebtRemindSmsResult = {
+  sent: number
+  failed: number
+  skipped: number
+  items: DebtRemindSmsItem[]
+}
 
 export type AuditEvent = {
   id: number
@@ -1270,10 +1388,64 @@ async function enqueueOfflineSale(payload: SaleCreateInput): Promise<Sale> {
   return pendingToLocalSale(row)
 }
 
+function formatApiDetail(data: unknown, status: number): string {
+  const fallback = i18n.t('errors:api', { status, defaultValue: `API xato ${status}` })
+  if (!data || typeof data !== 'object') return fallback
+  const detail = (data as { detail?: unknown }).detail
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (typeof item === 'string') return item
+        if (item && typeof item === 'object' && 'msg' in item) {
+          const loc = Array.isArray((item as { loc?: unknown }).loc)
+            ? (item as { loc: unknown[] }).loc.join('.')
+            : ''
+          return loc ? `${loc}: ${(item as { msg: string }).msg}` : String((item as { msg: string }).msg)
+        }
+        return JSON.stringify(item)
+      })
+      .join('; ')
+  }
+  return fallback
+}
+
+function isAuthOrErrorPath(): boolean {
+  if (typeof window === 'undefined') return true
+  const path = `${window.location.pathname}${window.location.hash}`
+  return /\/(login|401|403|404|500)(\/|$|\?|#)/.test(path)
+}
+
+function handleUnauthorized(status: number, auth: boolean) {
+  if (!auth || typeof window === 'undefined') return
+  // Faqat 401 — sessiya tugagan. 403 modul ruxsatini bildiradi:
+  // sahifani /403 ga otkazmaslik kerak (aks holda Savdo ochiq bo‘lsa ham
+  // chek/mijoz API 403 da butun UI «Ruxsat yo‘q» bo‘lib qoladi).
+  if (status === 401) {
+    setToken(null)
+    setActiveBranchId(null)
+    if (!isAuthOrErrorPath()) {
+      redirectToLogin(
+        i18n.t('auth:sessionExpired', { defaultValue: 'Sessiya tugagan. Qayta kiring.' }),
+      )
+    }
+  }
+}
+
+/** POS skaner/lookup — qisqa muddatli xotira keshi */
+const POS_LOOKUP_TTL_MS = 45_000
+const _posLookupCache = new Map<string, { at: number; item: StockItem | null }>()
+
 async function request<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
-  if (options.auth !== false) {
+  {
+    const locale = getStoredLocale()
+    headers['X-Locale'] = locale
+    headers['Accept-Language'] = locale
+  }
+  const useAuth = options.auth !== false
+  if (useAuth) {
     const token = getToken()
     if (token) headers.Authorization = `Bearer ${token}`
     const branchId = getActiveBranchId()
@@ -1289,8 +1461,8 @@ async function request<T>(path: string, options: ApiOptions = {}): Promise<T> {
   if (response.status === 204) return undefined as T
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
-    const detail = typeof data.detail === 'string' ? data.detail : `API xato ${response.status}`
-    throw new Error(detail)
+    handleUnauthorized(response.status, useAuth)
+    throw new Error(formatApiDetail(data, response.status))
   }
   return data as T
 }
@@ -1328,6 +1500,19 @@ export const api = {
     request<void>(`/tenant/employees/${id}`, { method: 'DELETE' }),
 
   listShifts: () => request<Shift[]>('/sales/shifts'),
+  shiftAccess: () => request<ShiftAccess>('/sales/shifts/access'),
+  listShiftTemplates: () => request<ShiftTemplate[]>('/sales/shifts/templates'),
+  createShiftTemplate: (payload: ShiftTemplateCreateInput) =>
+    request<ShiftTemplate>('/sales/shifts/templates', { method: 'POST', body: payload }),
+  updateShiftTemplate: (id: number, payload: ShiftTemplateUpdateInput) =>
+    request<ShiftTemplate>(`/sales/shifts/templates/${id}`, { method: 'PUT', body: payload }),
+  deleteShiftTemplate: (id: number) =>
+    request<void>(`/sales/shifts/templates/${id}`, { method: 'DELETE' }),
+  setShiftTemplateEmployees: (id: number, employee_ids: number[]) =>
+    request<ShiftTemplate>(`/sales/shifts/templates/${id}/employees`, {
+      method: 'PUT',
+      body: { employee_ids },
+    }),
   currentShift: async () => {
     try {
       const cur = await request<Shift | null>('/sales/shifts/current')
@@ -1343,6 +1528,12 @@ export const api = {
       }
       throw err
     }
+  },
+  ensureShift: async () => {
+    const shift = await request<Shift>('/sales/shifts/ensure', { method: 'POST' })
+    const { cacheCurrentShift, isOfflineModuleEnabled } = await import('@/shared/lib/offline')
+    if (isOfflineModuleEnabled()) void cacheCurrentShift(shift)
+    return shift
   },
   openShift: async (payload: ShiftOpenInput) => {
     const shift = await request<Shift>('/sales/shifts/open', { method: 'POST', body: payload })
@@ -1361,25 +1552,41 @@ export const api = {
   },
 
   lookupStock: async (params: { barcode?: string; q?: string }) => {
+    const barcode = params.barcode?.trim() || ''
+    const q = params.q?.trim() || ''
+    const cacheKey = `b:${barcode}|q:${q}`
+    const hit = _posLookupCache.get(cacheKey)
+    if (hit && Date.now() - hit.at < POS_LOOKUP_TTL_MS) {
+      return hit.item
+    }
+
     const qs = new URLSearchParams()
-    if (params.barcode?.trim()) qs.set('barcode', params.barcode.trim())
-    if (params.q?.trim()) qs.set('q', params.q.trim())
+    if (barcode) qs.set('barcode', barcode)
+    if (q) qs.set('q', q)
+    qs.set('skip_images', 'true')
     const query = qs.toString()
     try {
       const item = await request<StockItem | null>(
         `/inventory/stock/lookup${query ? `?${query}` : ''}`,
       )
+      _posLookupCache.set(cacheKey, { at: Date.now(), item })
+      if (_posLookupCache.size > 200) {
+        const oldest = _posLookupCache.keys().next().value
+        if (oldest) _posLookupCache.delete(oldest)
+      }
       if (item) {
-        const { cacheStockItem, isOfflineModuleEnabled } = await import('@/shared/lib/offline')
-        if (isOfflineModuleEnabled()) void cacheStockItem(item)
+        void import('@/shared/lib/offline').then(({ cacheStockItem, isOfflineModuleEnabled }) => {
+          if (isOfflineModuleEnabled()) void cacheStockItem(item)
+        })
       }
       return item
     } catch (err) {
-      const { isOfflineModuleEnabled, isBrowserOnline, lookupCachedStock } = await import(
-        '@/shared/lib/offline'
-      )
-      if (isOfflineModuleEnabled() && (!isBrowserOnline() || isNetworkError(err))) {
-        return lookupCachedStock(params)
+      const offline = await import('@/shared/lib/offline')
+      if (
+        offline.isOfflineModuleEnabled() &&
+        (!offline.isBrowserOnline() || isNetworkError(err))
+      ) {
+        return offline.lookupCachedStock(params)
       }
       throw err
     }
@@ -1499,6 +1706,11 @@ export const api = {
     request<CustomerDetail>(`/sales/credit/customers/${id}/payments`, {
       method: 'POST',
       body: payload,
+    }),
+  remindDebtorsSms: (customerIds: number[]) =>
+    request<DebtRemindSmsResult>('/sales/credit/customers/remind-sms', {
+      method: 'POST',
+      body: { customer_ids: customerIds },
     }),
 
   reportSummary: (params: { date_from?: string; date_to?: string } = {}) => {
@@ -1623,6 +1835,40 @@ export const api = {
       { method: 'POST', body: payload },
     ),
 
+  getExtensionSettings: (moduleId: string) =>
+    request<ExtensionSettings>(`/sales/extensions/${moduleId}`),
+  putExtensionSettings: (moduleId: string, payload: Record<string, unknown>) =>
+    request<ExtensionSettings>(`/sales/extensions/${moduleId}`, {
+      method: 'PUT',
+      body: { payload },
+    }),
+  verifyTelegramBot: (botToken?: string) =>
+    request<TelegramVerifyResult>('/sales/extensions/24/verify', {
+      method: 'POST',
+      body: botToken ? { bot_token: botToken } : {},
+    }),
+  setTelegramWebhook: () =>
+    request<TelegramWebhookSetResult>('/sales/extensions/24/webhook/set', {
+      method: 'POST',
+      body: {},
+    }),
+  deleteTelegramWebhook: () =>
+    request<TelegramWebhookSetResult>('/sales/extensions/24/webhook', {
+      method: 'DELETE',
+    }),
+  getTelegramWebhookInfo: () =>
+    request<TelegramWebhookInfo>('/sales/extensions/24/webhook/info'),
+  sendTelegramTestMessage: (chatId: string, text?: string) =>
+    request<{ ok: boolean; detail: string }>('/sales/extensions/24/test-message', {
+      method: 'POST',
+      body: { chat_id: chatId, text },
+    }),
+  runTelegramDebtReminders: () =>
+    request<TelegramDebtJobResult>('/sales/extensions/24/debt-reminders', {
+      method: 'POST',
+      body: {},
+    }),
+
   listAuditEvents: (
     params: {
       page?: number
@@ -1673,13 +1919,19 @@ export const api = {
     if (params.page_size != null) qs.set('page_size', String(params.page_size))
     if (params.q?.trim()) qs.set('q', params.q.trim())
     if (params.low_only) qs.set('low_only', 'true')
+    if (params.in_stock_only) qs.set('in_stock_only', 'true')
+    if (params.active_only) qs.set('active_only', 'true')
+    if (params.skip_images) qs.set('skip_images', 'true')
     const query = qs.toString()
     try {
       const page = await request<Paginated<StockItem>>(
         `/inventory/stock${query ? `?${query}` : ''}`,
       )
-      const { cacheStockItems, isOfflineModuleEnabled } = await import('@/shared/lib/offline')
-      if (isOfflineModuleEnabled() && page.items?.length) void cacheStockItems(page.items)
+      if (page.items?.length) {
+        void import('@/shared/lib/offline').then(({ cacheStockItems, isOfflineModuleEnabled }) => {
+          if (isOfflineModuleEnabled()) void cacheStockItems(page.items)
+        })
+      }
       return page
     } catch (err) {
       const { isOfflineModuleEnabled, isBrowserOnline, searchCachedStock } = await import(
@@ -1711,6 +1963,39 @@ export const api = {
   createReceipt: (payload: ReceiptCreateInput) =>
     request<Receipt>('/inventory/receipts', { method: 'POST', body: payload }),
 
+  matchAgentProduct: (q: string, limit = 8) => {
+    const qs = new URLSearchParams({ q, limit: String(limit) })
+    return request<{
+      items: Array<{
+        id: number
+        name: string
+        barcode: string | null
+        match_score?: number
+      }>
+    }>(`/inventory/agent-drafts/match-product?${qs}`)
+  },
+  listAgentDrafts: (params: { page?: number; page_size?: number; status?: string } = {}) => {
+    const qs = new URLSearchParams()
+    if (params.page != null) qs.set('page', String(params.page))
+    if (params.page_size != null) qs.set('page_size', String(params.page_size))
+    if (params.status != null) qs.set('status', params.status)
+    const query = qs.toString()
+    return request<AgentDraftPage>(`/inventory/agent-drafts${query ? `?${query}` : ''}`)
+  },
+  getAgentDraft: (id: number) => request<AgentDraft>(`/inventory/agent-drafts/${id}`),
+  updateAgentDraft: (
+    id: number,
+    payload: { note?: string | null; lines?: AgentDraftLineUpdate[] },
+  ) =>
+    request<AgentDraft>(`/inventory/agent-drafts/${id}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  approveAgentDraft: (id: number) =>
+    request<AgentDraft>(`/inventory/agent-drafts/${id}/approve`, { method: 'POST' }),
+  rejectAgentDraft: (id: number) =>
+    request<AgentDraft>(`/inventory/agent-drafts/${id}/reject`, { method: 'POST' }),
+
   listSuppliers: (params: {
     page?: number
     page_size?: number
@@ -1730,49 +2015,6 @@ export const api = {
     request<Supplier>('/inventory/suppliers', { method: 'POST', body: payload }),
   updateSupplier: (id: number, payload: SupplierUpdateInput) =>
     request<Supplier>(`/inventory/suppliers/${id}`, { method: 'PUT', body: payload }),
-
-  supplySuggestions: (params: {
-    days?: number
-    cover_days?: number
-    low_only?: boolean
-  } = {}) => {
-    const qs = new URLSearchParams()
-    if (params.days != null) qs.set('days', String(params.days))
-    if (params.cover_days != null) qs.set('cover_days', String(params.cover_days))
-    if (params.low_only) qs.set('low_only', 'true')
-    const query = qs.toString()
-    return request<SupplySuggestions>(
-      `/inventory/supply/suggestions${query ? `?${query}` : ''}`,
-    )
-  },
-  listSupplyOrders: (params: {
-    page?: number
-    page_size?: number
-    status?: string
-    q?: string
-  } = {}) => {
-    const qs = new URLSearchParams()
-    if (params.page != null) qs.set('page', String(params.page))
-    if (params.page_size != null) qs.set('page_size', String(params.page_size))
-    if (params.status) qs.set('status', params.status)
-    if (params.q?.trim()) qs.set('q', params.q.trim())
-    const query = qs.toString()
-    return request<SupplyOrderPage>(
-      `/inventory/supply/orders${query ? `?${query}` : ''}`,
-    )
-  },
-  getSupplyOrder: (id: number) =>
-    request<SupplyOrder>(`/inventory/supply/orders/${id}`),
-  createSupplyOrder: (payload: SupplyOrderCreateInput) =>
-    request<SupplyOrder>('/inventory/supply/orders', { method: 'POST', body: payload }),
-  updateSupplyOrder: (id: number, payload: SupplyOrderUpdateInput) =>
-    request<SupplyOrder>(`/inventory/supply/orders/${id}`, { method: 'PUT', body: payload }),
-  submitSupplyOrder: (id: number) =>
-    request<SupplyOrder>(`/inventory/supply/orders/${id}/submit`, { method: 'POST' }),
-  receiveSupplyOrder: (id: number) =>
-    request<SupplyOrder>(`/inventory/supply/orders/${id}/receive`, { method: 'POST' }),
-  cancelSupplyOrder: (id: number) =>
-    request<SupplyOrder>(`/inventory/supply/orders/${id}/cancel`, { method: 'POST' }),
 
   getLoyaltySettings: () => request<LoyaltySettings>('/sales/loyalty/settings'),
   updateLoyaltySettings: (payload: Partial<LoyaltySettings>) =>
@@ -1872,32 +2114,33 @@ export const api = {
   getReservationReceipt: (id: number) =>
     request<ReceiptPreview>(`/sales/reservations/${id}/receipt`),
 
-  getMarketTemplates: () =>
-    request<MarketTemplateInfo[]>('/sales/market/templates'),
   getMarketSettings: () => request<MarketSettings>('/sales/market/settings'),
   updateMarketSettings: (payload: Partial<MarketSettings>) =>
-    request<MarketSettings>('/sales/market/settings', { method: 'PUT', body: payload }),
-  checkMarketSlug: (slug: string) =>
-    request<{ slug: string; available: boolean; reason: string | null }>(
-      `/sales/market/slug-check?slug=${encodeURIComponent(slug)}`,
-    ),
+    request<MarketSettings>('/sales/market/settings', {
+      method: 'PUT',
+      body: payload,
+    }),
+  getMarketTemplates: () =>
+    request<MarketTemplateInfo[]>('/sales/market/templates'),
   suggestMarketSlug: () =>
     request<MarketSettings>('/sales/market/suggest-slug', { method: 'POST' }),
-  getPublicMarket: (slug: string, q?: string) => {
-    const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''
-    return request<PublicMarket>(`/sales/market/public/${encodeURIComponent(slug)}${qs}`, {
-      auth: false,
-    })
+  checkMarketSlug: (slug: string) => {
+    const qs = new URLSearchParams({ slug })
+    return request<{ slug: string; available: boolean; reason: string | null }>(
+      `/sales/market/slug-check?${qs}`,
+    )
   },
-  placePublicMarketOrder: (slug: string, payload: PublicMarketOrderInput) =>
-    request<PublicMarketOrderResult>(
-      `/sales/market/public/${encodeURIComponent(slug)}/orders`,
-      { method: 'POST', body: payload, auth: false },
-    ),
 
   getEreceiptSettings: () => request<EreceiptSettings>('/sales/ereceipt/settings'),
   updateEreceiptSettings: (payload: Partial<EreceiptSettings>) =>
     request<EreceiptSettings>('/sales/ereceipt/settings', { method: 'PUT', body: payload }),
+  getSmsGatewayStatus: () =>
+    request<{
+      ready: boolean
+      provider: string
+      balance?: unknown
+      detail?: string | null
+    }>('/sales/ereceipt/sms/status'),
   uploadEreceiptLogo: async (file: File) => {
     const headers: Record<string, string> = {}
     const token = getToken()
@@ -1913,7 +2156,13 @@ export const api = {
     })
     const data = await response.json().catch(() => ({}))
     if (!response.ok) {
-      const detail = typeof data.detail === 'string' ? data.detail : `API xato ${response.status}`
+      const detail =
+        typeof data.detail === 'string'
+          ? data.detail
+          : i18n.t('errors:api', {
+              status: response.status,
+              defaultValue: `API xato ${response.status}`,
+            })
       throw new Error(detail)
     }
     return data as EreceiptSettings
@@ -1970,7 +2219,13 @@ export const api = {
     })
     const data = await response.json().catch(() => ({}))
     if (!response.ok) {
-      const detail = typeof data.detail === 'string' ? data.detail : `API xato ${response.status}`
+      const detail =
+        typeof data.detail === 'string'
+          ? data.detail
+          : i18n.t('errors:api', {
+              status: response.status,
+              defaultValue: `API xato ${response.status}`,
+            })
       throw new Error(detail)
     }
     return data as ReceiptTemplate
@@ -2027,6 +2282,86 @@ export const api = {
       '/sales/ereceipt/print-direct',
       { method: 'POST', body: payload },
     ),
+  /** Hybrid Print Agent — cloud WebSocket orqali kassa printeriga */
+  printerHubStatus: () =>
+    request<{
+      ok: boolean
+      device_token: string
+      agent_online: boolean
+      meta: Record<string, unknown>
+      ws_path: string
+    }>('/sales/printer-hub/status'),
+  printerHubPrint: (payload: {
+    job_id?: string
+    sale_id?: number | null
+    paper_width_mm?: number
+    printer_name?: string | null
+    ticket?: ReceiptTicketData | null
+    qr_data?: string | null
+  }) =>
+    request<{
+      ok: boolean
+      status: string
+      job_id: string
+      printer: string | null
+      detail: string | null
+      agent_online: boolean
+    }>('/sales/printer-hub/print', { method: 'POST', body: payload }),
+}
+
+/** Ochiq market — login talab qilinmaydi. */
+export async function fetchPublicMarket(
+  slug: string,
+  q?: string,
+): Promise<MarketPublic> {
+  const qs = new URLSearchParams()
+  if (q?.trim()) qs.set('q', q.trim())
+  const query = qs.toString()
+  const locale = getStoredLocale()
+  const res = await fetch(
+    `${API_BASE}/sales/market/public/${encodeURIComponent(slug)}${query ? `?${query}` : ''}`,
+    {
+      headers: {
+        Accept: 'application/json',
+        'X-Locale': locale,
+        'Accept-Language': locale,
+      },
+    },
+  )
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(
+      typeof data?.detail === 'string' ? data.detail : 'Market topilmadi',
+    )
+  }
+  return data as MarketPublic
+}
+
+export async function placePublicMarketOrder(
+  slug: string,
+  payload: MarketOrderInput,
+): Promise<MarketOrderResult> {
+  const locale = getStoredLocale()
+  const res = await fetch(
+    `${API_BASE}/sales/market/public/${encodeURIComponent(slug)}/orders`,
+    {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-Locale': locale,
+        'Accept-Language': locale,
+      },
+      body: JSON.stringify(payload),
+    },
+  )
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(
+      typeof data?.detail === 'string' ? data.detail : 'Buyurtma yuborilmadi',
+    )
+  }
+  return data as MarketOrderResult
 }
 
 export { API_BASE }

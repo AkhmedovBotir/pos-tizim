@@ -22,7 +22,11 @@ import {
   loadCachedSession,
   setOfflineModuleEnabled,
 } from '@/shared/lib/offline'
-import { DEFAULT_MODULE_HOTKEYS } from '@/shared/lib/posModules'
+import {
+  DEFAULT_MODULE_HOTKEYS,
+  normalizeModuleId,
+  normalizeModuleIds,
+} from '@/shared/lib/posModules'
 
 type AuthContextValue = {
   session: StoreSession | null
@@ -56,17 +60,18 @@ function applySession(
   } else if (!data.multi_branch_enabled) {
     setActiveBranchId(null)
   }
+  const modules = normalizeModuleIds(data.modules ?? [])
   const normalized: StoreSession = {
     ...data,
-    modules: data.modules ?? [],
+    modules,
     module_hotkeys: data.module_hotkeys ?? DEFAULT_MODULE_HOTKEYS,
     multi_branch_enabled: Boolean(data.multi_branch_enabled),
     branches: data.branches ?? [],
     active_branch: active,
   }
-  setOfflineModuleEnabled((normalized.modules ?? []).includes('20'))
+  setOfflineModuleEnabled(modules.includes('20'))
   setSession(normalized)
-  if ((normalized.modules ?? []).includes('20')) {
+  if (modules.includes('20')) {
     void cacheSession(normalized)
   }
 }
@@ -195,7 +200,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     applySession(await api.me(), setSession)
   }
 
-  const hasModule = (moduleId: string) => (session?.modules ?? []).includes(moduleId)
+  const hasModule = (moduleId: string) => {
+    const want = normalizeModuleId(moduleId)
+    if (!want) return false
+    return normalizeModuleIds(session?.modules ?? []).includes(want)
+  }
 
   return (
     <AuthContext.Provider

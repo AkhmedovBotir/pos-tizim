@@ -4,7 +4,7 @@ import { api, type ReceiptPreview } from '@/shared/lib/api'
 import { Modal } from '@/shared/ui/Modal'
 import { Button } from '@/shared/ui/Button'
 import { ReceiptTicket } from './ReceiptTicket'
-import { printReceipt } from '../lib/receiptPrinter'
+import { printReceipt, printSaleDirect } from '../lib/receiptPrinter'
 
 export function SaleReceiptModal({
   saleId,
@@ -36,18 +36,16 @@ export function SaleReceiptModal({
   const send = async (channels: ('print' | 'sms' | 'telegram')[]) => {
     if (!saleId) return
     setError('')
+    setMsg('')
     try {
       const res = await api.sendSaleReceipt(saleId, { channels })
-      setMsg(
-        res.results.map((r) => `${r.channel}: ${r.status}${r.detail ? ` — ${r.detail}` : ''}`).join('\n'),
-      )
-      if (channels.includes('print') && preview) {
-        setPrinting(true)
-        try {
-          await printReceipt(preview)
-        } finally {
-          setPrinting(false)
-        }
+      const lines = res.results.map((r) => {
+        return `${r.channel}: ${r.status}${r.detail ? ` — ${r.detail}` : ''}`
+      })
+      setMsg(lines.join('\n'))
+      const printRes = res.results.find((r) => r.channel === 'print')
+      if (printRes && printRes.status !== 'sent') {
+        setError(printRes.detail || 'Chop bo‘lmadi')
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Yuborish xatosi')
@@ -55,18 +53,18 @@ export function SaleReceiptModal({
   }
 
   const onPrint = async () => {
-    if (!preview) {
-      void send(['print'])
-      return
-    }
+    if (!saleId) return
     setPrinting(true)
     setError('')
+    setMsg('')
     try {
-      const res = await printReceipt(preview)
+      const res = saleId
+        ? await printSaleDirect(saleId)
+        : preview
+          ? await printReceipt(preview, { saleId })
+          : { ok: false, mode: 'none' as const, detail: 'Chek yo‘q' }
       if (!res.ok) setError(res.detail || 'Chop bo‘lmadi')
-      else if (res.mode === 'backend') setMsg(`Vertikal chek chop etildi (${res.detail || 'printer'})`)
-      else if (res.mode === 'electron') setMsg('Chop yuborildi (vertikal)')
-      else setMsg(res.detail || 'Chop oynasi ochildi — Vertikal / 100% ni tanlang')
+      else setMsg(`Chek chop etildi (${res.detail || 'Xprinter'})`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chop xatosi')
     } finally {
@@ -85,6 +83,9 @@ export function SaleReceiptModal({
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
         {msg ? <p className="whitespace-pre-wrap text-xs text-emerald-700">{msg}</p> : null}
         <ReceiptTicket preview={preview} loading={loading} />
+        <p className="text-[11px] text-slate-500">
+          Chop etish — Xprinterga avtomatik. SMS / Telegram — mijozga.
+        </p>
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             Yopish
@@ -97,7 +98,7 @@ export function SaleReceiptModal({
             <Send size={14} />
             Telegram
           </Button>
-          <Button type="button" disabled={!preview || printing} onClick={() => void onPrint()}>
+          <Button type="button" disabled={!saleId || printing} onClick={() => void onPrint()}>
             <Printer size={14} />
             {printing ? 'Chop…' : 'Chop etish'}
           </Button>

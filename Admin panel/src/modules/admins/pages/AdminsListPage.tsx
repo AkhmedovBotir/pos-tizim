@@ -7,8 +7,11 @@ import { Box } from '@/shared/ui/Box'
 import { Button } from '@/shared/ui/Button'
 import { AdminFormModal } from '@/modules/admins/components/AdminFormModal'
 import { AdminDeleteModal } from '@/modules/admins/components/AdminDeleteModal'
+import { useTranslation } from 'react-i18next'
 
 export function AdminsListPage() {
+  const { t } = useTranslation('common')
+
   const { admin: me } = useAuth()
   const [admins, setAdmins] = useState<Admin[]>([])
   const [loading, setLoading] = useState(true)
@@ -62,7 +65,7 @@ export function AdminsListPage() {
       }
     >
       <Box title="Ro‘yxat" actions={<Users size={18} className="text-emerald-600" />}>
-        {loading ? <p className="text-sm text-slate-500">Yuklanmoqda...</p> : null}
+        {loading ? <p className="text-sm text-slate-500">{t('common:loading')}</p> : null}
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
 
         {!loading && !error ? (

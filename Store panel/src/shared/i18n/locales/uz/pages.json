@@ -1,0 +1,115 @@
+{
+  "reservations": {
+    "title": "Bron va oldindan buyurtma",
+    "description": "Mahsulotni bronlash, zakalat olish, muddat tugagach omborga qaytarish.",
+    "tabOrders": "Buyurtmalar",
+    "tabMarket": "Market",
+    "market": {
+      "settingsTitle": "Ochiq market (vitrina)",
+      "settingsHint": "Filial omboridagi mavjud mahsulotlarni havola orqali ko‘rsatish va bron buyurtma olish.",
+      "branch": "Filial",
+      "enabled": "Market yoqilgan",
+      "check": "Tekshir",
+      "suggest": "Slug yaratish",
+      "titleField": "Sarlavha",
+      "tagline": "Qisqa matn",
+      "phone": "Telefon",
+      "address": "Manzil",
+      "welcome": "Xush kelibsiz matni",
+      "autoConfirm": "Avto-tasdiq (darhol bron)",
+      "showQty": "Qoldiq miqdorini ko‘rsatish",
+      "templates": "Interfeys shabloni (5 ta)",
+      "selected": "Tanlangan",
+      "link": "Ochiq havola",
+      "copy": "Nusxa olish",
+      "copied": "Nusxa",
+      "open": "Ochish",
+      "saved": "Saqlandi",
+      "slugReady": "Slug tayyor",
+      "slugFree": "Bo‘sh",
+      "slugTaken": "Band",
+      "copyFail": "Nusxa olinmadi",
+      "search": "Qidiruv...",
+      "noProducts": "Mahsulot yo‘q",
+      "add": "Savatga",
+      "cart": "Savat",
+      "cartHint": "Mahsulot qo‘shing",
+      "cartEmpty": "Savat bo‘sh",
+      "total": "Jami",
+      "firstName": "Ism *",
+      "lastName": "Familiya *",
+      "phoneReq": "Telefon *",
+      "note": "Izoh (ixtiyoriy)",
+      "order": "Bron qilish",
+      "orderOk": "Buyurtma yuborildi",
+      "formRequired": "Ism, familiya va telefon majburiy",
+      "badLink": "Havola noto‘g‘ri"
+    }
+  },
+  "inventory": {
+    "title": "Omborxona",
+    "description": "Bir do‘kon — bir ombor. Qoldiq, sotish narxi va tuzatish."
+  },
+  "credit": {
+    "title": "Qarz daftari va Nasiya",
+    "description": "Mijozlar qarzi, to‘lovlar va nasiya savdo hisobi."
+  },
+  "employees": {
+    "title": "Xodimlar",
+    "description": "Xodimlarga platformadagi rollarni biriktiring."
+  },
+  "reports": {
+    "title": "Hisobotlar va tahlil",
+    "description": "Savdo ko‘rsatkichlari, tahliliy grafiklar, barcha savdolar jurnali va Excel eksport markazi."
+  },
+  "finance": {
+    "title": "Moliya va xarajatlar",
+    "description": "Savdo, tannarx, sof foyda va xarajatlar — bitta joyda."
+  },
+  "telegram": {
+    "title": "Telegram bot va shaxsiy kabinet",
+    "description": "Registratsiya (telefon tugmasi), chek va nasiya xabarlari, polling/webhook.",
+    "botLocale": "Bot tili",
+    "botLocaleHint": "Tugmalar va bot xabarlari shu tilda chiqadi (panel tilidan mustaqil)"
+  },
+  "returns": {
+    "title": "Kafolat va qaytarishlar",
+    "description": "Savdodan vozvrat — omborga qaytarish va pulni qaytarish."
+  },
+  "customers": {
+    "title": "Mijozlar va sodiqlik",
+    "description": "CRM, ball yig‘ish va yechish sozlamalari."
+  },
+  "branches": {
+    "title": "Multi-filial va markaziy boshqaruv",
+    "description": "Filiallar, ombor va smena tanlangan filialga bog‘lanadi. Modul yopiq bo‘lsa tizim bitta asosiy filialda ishlaydi."
+  },
+  "payroll": {
+    "title": "Ish haqi va KPI",
+    "description": "Har xodim uchun: faqat oylik, faqat KPI yoki ikkalasi. Hisob savdo asosida."
+  },
+  "audit": {
+    "title": "Audit va xavfsizlik",
+    "description": "Bekor savdolar, chegirmalar, smena farqlari va muhim amallar jurnali."
+  },
+  "devices": {
+    "title": "Uskunalar",
+    "description": "Printer va skaner: sozlama, USB sync, sinov cheki. Tarozi, pul quti, mijoz displeyi — tez kunda (placeholder)."
+  },
+  "suppliers": {
+    "title": "Yetkazib beruvchilar",
+    "description": "Yetkazib beruvchilar va kuryerlar ro‘yxati (bron / yetkazish)."
+  },
+  "offline": {
+    "title": "Oflayn rejim",
+    "description": "Internet uzilganda savdolar mahalliy navbatda saqlanadi, qaytgach sinxronlanadi."
+  },
+  "motivation": {
+    "title": "Kassir motivatsiyasi",
+    "description": "Reyting, ball, daraja va kunlik/oylik maqsadlar."
+  },
+  "catalog": {
+    "title": "Mahsulotlar katalogi",
+    "description": "Platforma MXIK katalogi — ko‘rish va qidiruv. Narx/qoldiq Omborxonada."
+  }
+}

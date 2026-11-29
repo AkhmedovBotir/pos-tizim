@@ -1,0 +1,10 @@
+{
+  "dashboard": {
+    "titleGreeting": "Salom, {{name}}",
+    "description": "Oq + yashil + teal — platforma boshqaruvi."
+  },
+  "tenants": {
+    "title": "Do‘konlar",
+    "description": "Savdo nuqtalari CRUD va modul ruxsatlari."
+  }
+}

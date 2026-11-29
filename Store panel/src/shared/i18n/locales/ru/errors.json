@@ -1,0 +1,11 @@
+{
+  "generic": "Произошла ошибка",
+  "network": "Ошибка сети",
+  "unauthorized": "Сессия недействительна",
+  "forbidden": "Нет доступа",
+  "notFound": "Не найдено",
+  "api": "Ошибка API {{status}}",
+  "loadFailed": "Ошибка загрузки",
+  "saveFailed": "Ошибка сохранения",
+  "deleteFailed": "Ошибка удаления"
+}

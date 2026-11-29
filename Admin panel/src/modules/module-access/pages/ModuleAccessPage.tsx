@@ -45,6 +45,7 @@ export function ModuleAccessPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const [feedbackOk, setFeedbackOk] = useState(true)
 
   useEffect(() => {
     api
@@ -65,9 +66,11 @@ export function ModuleAccessPage() {
     try {
       const res = await api.setModuleHotkeys(hotkeys)
       setHotkeys(res)
+      setFeedbackOk(true)
       setFeedback('Tezkor tugmalar muvaffaqiyatli saqlandi!')
       setTimeout(() => setFeedback(''), 4000)
     } catch (err) {
+      setFeedbackOk(false)
       setFeedback(err instanceof Error ? err.message : 'Saqlashda xatolik yuz berdi')
     } finally {
       setSaving(false)
@@ -81,15 +84,11 @@ export function ModuleAccessPage() {
 
   const handleKeyChange = (moduleId: string, val: string) => {
     const trimmed = val.trim().toUpperCase()
-    setHotkeys((prev) => {
-      const updated = { ...prev }
-      if (!trimmed) {
-        delete updated[moduleId]
-      } else {
-        updated[moduleId] = trimmed
-      }
-      return updated
-    })
+    setHotkeys((prev) => ({
+      ...prev,
+      // Bo‘sh = defaultni o‘chirish (backendda '' saqlanadi)
+      [moduleId]: trimmed,
+    }))
   }
 
   // Conflict detector: find hotkeys assigned to more than 1 module
@@ -124,7 +123,13 @@ export function ModuleAccessPage() {
     >
       <div className="space-y-8">
         {feedback ? (
-          <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800">
+          <div
+            className={`flex items-center justify-between rounded-xl border px-4 py-2.5 text-sm font-medium ${
+              feedbackOk
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-rose-200 bg-rose-50 text-rose-800'
+            }`}
+          >
             <span>{feedback}</span>
             <button
               type="button"

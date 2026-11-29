@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
 import { Search, ShieldAlert } from 'lucide-react'
 import { api, type AuditEvent, type AuditSummary } from '@/shared/lib/api'
@@ -35,6 +36,7 @@ function toInputDate(d: Date) {
 }
 
 export function AuditPage() {
+  const { t } = useTranslation('pages')
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
 
@@ -100,8 +102,10 @@ export function AuditPage() {
 
   return (
     <PageShell
-      title="Audit va xavfsizlik"
-      description="Bekor savdolar, chegirmalar, smena farqlari va muhim amallar jurnali."
+      title={t('audit.title', { defaultValue: 'Audit va xavfsizlik' })}
+      description={t('audit.description', {
+        defaultValue: 'Bekor savdolar, chegirmalar, smena farqlari va muhim amallar jurnali.',
+      })}
     >
       <Box className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
@@ -197,7 +201,7 @@ export function AuditPage() {
 
       <Box title="Audit jurnali" actions={<ShieldAlert size={18} className="text-emerald-600" />}>
         {loading ? (
-          <p className="py-8 text-center text-sm text-slate-500">Yuklanmoqda...</p>
+          <p className="py-8 text-center text-sm text-slate-500">{t('common:loading')}</p>
         ) : items.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-500">Yozuv topilmadi</p>
         ) : (

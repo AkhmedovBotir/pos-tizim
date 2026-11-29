@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { RotateCcw } from 'lucide-react'
 import {
@@ -12,6 +13,7 @@ import { useAuth } from '@/shared/auth/AuthContext'
 import { PageShell } from '@/shared/ui/PageShell'
 import { Box } from '@/shared/ui/Box'
 import { Button } from '@/shared/ui/Button'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { Input } from '@/shared/ui/Input'
 import { Modal } from '@/shared/ui/Modal'
 import { SalesHistorySection } from '@/modules/sales/components/SalesHistorySection'
@@ -35,6 +37,7 @@ function num(v: string | number | null | undefined) {
 }
 
 export function ReturnsPage() {
+  const { t } = useTranslation('pages')
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -142,8 +145,18 @@ export function ReturnsPage() {
 
   return (
     <PageShell
-      title="Kafolat va qaytarishlar"
-      description="Savdodan vozvrat — omborga qaytarish va pulni qaytarish."
+      title={t('returns.title', { defaultValue: 'Kafolat va qaytarishlar' })}
+      description={t('returns.description', {
+        defaultValue: 'Savdodan vozvrat — omborga qaytarish va pulni qaytarish.',
+      })}
+      actions={
+        <ExcelExportButton
+          scope="returns"
+          filters={{}}
+          label="Excel eksport"
+          readyLabel="Excelni yuklab olish"
+        />
+      }
     >
       {error ? (
         <p className="mb-4 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>

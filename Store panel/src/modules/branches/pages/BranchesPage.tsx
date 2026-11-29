@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
 import { Building2, Plus, Star } from 'lucide-react'
 import {
@@ -26,6 +27,7 @@ const emptyForm = (): BranchCreateInput => ({
 })
 
 export function BranchesPage() {
+  const { t } = useTranslation('pages')
   const { hasModule, multiBranchEnabled, activeBranch, setActiveBranch, refreshMe } =
     useAuth()
   const allowed = hasModule(MODULE_ID)
@@ -116,8 +118,11 @@ export function BranchesPage() {
 
   return (
     <PageShell
-      title="Multi-filial va markaziy boshqaruv"
-      description="Filiallar, ombor va smena tanlangan filialga bog‘lanadi. Modul yopiq bo‘lsa tizim bitta asosiy filialda ishlaydi."
+      title={t('branches.title', { defaultValue: 'Multi-filial va markaziy boshqaruv' })}
+      description={t('branches.description', {
+        defaultValue:
+          'Filiallar, ombor va smena tanlangan filialga bog‘lanadi. Modul yopiq bo‘lsa tizim bitta asosiy filialda ishlaydi.',
+      })}
     >
       {error ? (
         <Box className="border-rose-200 bg-rose-50 text-sm text-rose-700">{error}</Box>

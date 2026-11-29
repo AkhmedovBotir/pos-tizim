@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router-dom'
 import { Package, Search } from 'lucide-react'
 import { api, catalogImageSrc, type CatalogProduct } from '@/shared/lib/api'
@@ -10,6 +11,7 @@ import { Pagination } from '@/shared/ui/Pagination'
 const MODULE_ID = '04'
 
 export function CatalogPage() {
+  const { t } = useTranslation('pages')
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
   const canInventory = hasModule('03')
@@ -61,8 +63,10 @@ export function CatalogPage() {
 
   return (
     <PageShell
-      title="Mahsulotlar katalogi"
-      description="Platforma MXIK katalogi — ko‘rish va qidiruv. Narx/qoldiq Omborxonada."
+      title={t('catalog.title', { defaultValue: 'Mahsulotlar katalogi' })}
+      description={t('catalog.description', {
+        defaultValue: 'Platforma MXIK katalogi — ko‘rish va qidiruv. Narx/qoldiq Omborxonada.',
+      })}
       actions={
         canInventory ? (
           <Link
@@ -90,7 +94,7 @@ export function CatalogPage() {
           </label>
         </div>
 
-        {loading ? <p className="text-sm text-slate-500">Yuklanmoqda...</p> : null}
+        {loading ? <p className="text-sm text-slate-500">{t('common:loading')}</p> : null}
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
 
         {!loading && !error ? (

@@ -1,0 +1,11 @@
+{
+  "generic": "Хато юз берди",
+  "network": "Тармоқ хатоси",
+  "unauthorized": "Сессия яроқсиз",
+  "forbidden": "Рухсат йўқ",
+  "notFound": "Топилмади",
+  "api": "API хато {{status}}",
+  "loadFailed": "Юклаш хатоси",
+  "saveFailed": "Сақлаш хатоси",
+  "deleteFailed": "Ўчириш хатоси"
+}

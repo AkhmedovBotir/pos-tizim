@@ -1,6 +1,7 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
-import { Eye, Plus, Search, UserRound, Wallet } from 'lucide-react'
+import { Eye, MessageSquare, Plus, Search, UserRound, Wallet } from 'lucide-react'
 import {
   api,
   type CreditEntry,
@@ -11,6 +12,7 @@ import { useAuth } from '@/shared/auth/AuthContext'
 import { PageShell } from '@/shared/ui/PageShell'
 import { Box } from '@/shared/ui/Box'
 import { Button } from '@/shared/ui/Button'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { Input } from '@/shared/ui/Input'
 import { PhoneInput } from '@/shared/ui/PhoneInput'
 import { Pagination } from '@/shared/ui/Pagination'
@@ -35,6 +37,7 @@ function num(v: string | number | null | undefined) {
 }
 
 export function CreditPage() {
+  const { t } = useTranslation('pages')
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
 
@@ -50,6 +53,10 @@ export function CreditPage() {
   const [search, setSearch] = useState('')
   const [debouncedQ, setDebouncedQ] = useState('')
   const [debtOnly, setDebtOnly] = useState(true)
+
+  const [selected, setSelected] = useState<Set<number>>(() => new Set())
+  const [reminding, setReminding] = useState(false)
+  const [remindMsg, setRemindMsg] = useState('')
 
   const [createOpen, setCreateOpen] = useState(false)
   const [newName, setNewName] = useState('')
@@ -87,6 +94,14 @@ export function CreditPage() {
       setPage(data.page)
       setTotalDebt(num(data.total_debt))
       setDebtors(data.debtors_count)
+      setSelected((prev) => {
+        const ids = new Set(data.items.map((c) => c.id))
+        const next = new Set<number>()
+        for (const id of prev) {
+          if (ids.has(id)) next.add(id)
+        }
+        return next
+      })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Yuklash xatosi')
     } finally {
@@ -98,6 +113,62 @@ export function CreditPage() {
     if (!allowed) return
     void load()
   }, [allowed, page, pageSize, debouncedQ, debtOnly])
+
+  const selectableIds = useMemo(
+    () =>
+      items
+        .filter((c) => num(c.balance) > 0 && Boolean((c.phone || '').trim()))
+        .map((c) => c.id),
+    [items],
+  )
+
+  const allSelected =
+    selectableIds.length > 0 && selectableIds.every((id) => selected.has(id))
+
+  const toggleOne = (id: number, checked: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
+
+  const toggleAll = (checked: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (checked) {
+        for (const id of selectableIds) next.add(id)
+      } else {
+        for (const id of selectableIds) next.delete(id)
+      }
+      return next
+    })
+  }
+
+  const sendRemindSms = async () => {
+    const ids = [...selected]
+    if (ids.length === 0) {
+      setRemindMsg('Avval qarzdorlarni belgilang')
+      return
+    }
+    setReminding(true)
+    setRemindMsg('')
+    setError('')
+    try {
+      const res = await api.remindDebtorsSms(ids)
+      setRemindMsg(
+        `SMS: ${res.sent} yuborildi` +
+          (res.failed ? `, ${res.failed} xato` : '') +
+          (res.skipped ? `, ${res.skipped} o‘tkazib yuborildi` : ''),
+      )
+      if (res.sent > 0) setSelected(new Set())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'SMS yuborilmadi')
+    } finally {
+      setReminding(false)
+    }
+  }
 
   const openDetail = async (id: number) => {
     setFormError('')
@@ -165,13 +236,23 @@ export function CreditPage() {
 
   return (
     <PageShell
-      title="Qarz daftari va Nasiya"
-      description="Mijozlar qarzi, to‘lovlar va nasiya savdo hisobi."
+      title={t('credit.title', { defaultValue: 'Qarz daftari va Nasiya' })}
+      description={t('credit.description', {
+        defaultValue: 'Mijozlar qarzi, to‘lovlar va nasiya savdo hisobi.',
+      })}
       actions={
-        <Button type="button" onClick={() => setCreateOpen(true)}>
-          <Plus size={16} />
-          Yangi mijoz
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ExcelExportButton
+            scope="credit"
+            filters={{ debt_only: debtOnly, q: debouncedQ || undefined }}
+            label="Excel eksport"
+            readyLabel="Excelni yuklab olish"
+          />
+          <Button type="button" onClick={() => setCreateOpen(true)}>
+            <Plus size={16} />
+            Yangi mijoz
+          </Button>
+        </div>
       }
     >
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
@@ -210,14 +291,30 @@ export function CreditPage() {
             />
             Faqat qarzdorlar
           </label>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={reminding || selected.size === 0}
+            onClick={() => void sendRemindSms()}
+            title="Tanlangan qarzdorlarga eslatma SMS"
+          >
+            <MessageSquare size={16} />
+            {reminding ? 'Yuborilmoqda...' : `SMS eslatma (${selected.size})`}
+          </Button>
         </div>
+
+        {remindMsg ? (
+          <p className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            {remindMsg}
+          </p>
+        ) : null}
 
         {error ? (
           <p className="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>
         ) : null}
 
         {loading ? (
-          <p className="py-8 text-center text-sm text-slate-500">Yuklanmoqda...</p>
+          <p className="py-8 text-center text-sm text-slate-500">{t('common:loading')}</p>
         ) : items.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-500">Mijoz topilmadi</p>
         ) : (
@@ -225,6 +322,16 @@ export function CreditPage() {
             <table className="w-full min-w-[36rem] text-left text-sm">
               <thead className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
+                  <th className="w-10 px-2 py-2">
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      disabled={selectableIds.length === 0}
+                      onChange={(e) => toggleAll(e.target.checked)}
+                      aria-label="Hammasini tanlash"
+                      className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                    />
+                  </th>
                   <th className="px-2 py-2 font-medium">Mijoz</th>
                   <th className="px-2 py-2 font-medium">Telefon</th>
                   <th className="px-2 py-2 text-right font-medium">Jami nasiya</th>
@@ -234,26 +341,46 @@ export function CreditPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {items.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50/80">
-                    <td className="px-2 py-2.5 font-medium text-slate-900">{c.name}</td>
-                    <td className="px-2 py-2.5 text-slate-600">{c.phone || '—'}</td>
-                    <td className="px-2 py-2.5 text-right text-slate-700">
-                      {money(num(c.total_charged))}
-                    </td>
-                    <td className="px-2 py-2.5 text-right text-emerald-700">
-                      {money(num(c.total_paid))}
-                    </td>
-                    <td className="px-2 py-2.5 text-right font-semibold text-rose-700">
-                      {money(num(c.balance))}
-                    </td>
-                    <td className="px-2 py-2.5 text-right">
-                      <Button type="button" variant="secondary" className="!px-2.5 !py-2" title="Ko‘rish" aria-label="Ko‘rish" onClick={() => void openDetail(c.id)}>
-                        <Eye size={15} />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
+                {items.map((c) => {
+                  const canSelect = num(c.balance) > 0 && Boolean((c.phone || '').trim())
+                  return (
+                    <tr key={c.id} className="hover:bg-slate-50/80">
+                      <td className="px-2 py-2.5">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(c.id)}
+                          disabled={!canSelect}
+                          onChange={(e) => toggleOne(c.id, e.target.checked)}
+                          aria-label={`${c.name} tanlash`}
+                          className="h-4 w-4 rounded border-slate-300 text-emerald-600 disabled:opacity-40"
+                        />
+                      </td>
+                      <td className="px-2 py-2.5 font-medium text-slate-900">{c.name}</td>
+                      <td className="px-2 py-2.5 text-slate-600">{c.phone || '—'}</td>
+                      <td className="px-2 py-2.5 text-right text-slate-700">
+                        {money(num(c.total_charged))}
+                      </td>
+                      <td className="px-2 py-2.5 text-right text-emerald-700">
+                        {money(num(c.total_paid))}
+                      </td>
+                      <td className="px-2 py-2.5 text-right font-semibold text-rose-700">
+                        {money(num(c.balance))}
+                      </td>
+                      <td className="px-2 py-2.5 text-right">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          className="!px-2.5 !py-2"
+                          title="Ko‘rish"
+                          aria-label="Ko‘rish"
+                          onClick={() => void openDetail(c.id)}
+                        >
+                          <Eye size={15} />
+                        </Button>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

@@ -1,28 +1,20 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   Archive,
-  BadgePercent,
   BarChart3,
   Bot,
-  Brain,
   ClipboardList,
   CreditCard,
   Gift,
   Handshake,
-  LineChart,
   MapPin,
-  MonitorSmartphone,
   Package,
   PackageCheck,
   Receipt,
   RefreshCcw,
-  ScanBarcode,
   ShieldCheck,
-  ShoppingBag,
   ShoppingCart,
   Sparkles,
-  Store,
-  Tags,
   Users,
   UserStar,
   Wallet,
@@ -51,29 +43,38 @@ export const POS_MODULES: PosModule[] = [
   { id: '08', name: 'Mijozlar va sodiqlik dasturi', group: 'Moliya', path: '/customers', icon: Gift },
   { id: '10', name: 'Moliya va xarajatlar boshqaruvi', group: 'Moliya', path: '/finance', icon: Wallet },
   { id: '11', name: 'Multi-filial va markaziy boshqaruv', group: 'Moliya', path: '/branches', icon: MapPin },
-  { id: '12', name: 'E-commerce va onlayn integratsiya', group: 'Moliya', path: '/market', icon: ShoppingBag },
   { id: '13', name: 'Ish haqi va KPI hisoblash', group: 'Moliya', path: '/payroll', icon: UserStar },
   { id: '14', name: 'Audit va xavfsizlik', group: 'Moliya', path: '/audit', icon: ShieldCheck },
   { id: '15', name: 'Elektron chek va xabarnoma', group: 'Kengaytirish', path: '/receipts', icon: Receipt },
-  { id: '16', name: 'Muddatli to‘lov va bo‘lib to‘lash', group: 'Kengaytirish', path: '/installments', icon: BadgePercent },
   { id: '17', name: 'Kafolat va qaytarishlar', group: 'Operatsion', path: '/returns', icon: RefreshCcw },
   { id: '18', name: 'Kassir motivatsiyasi va reyting', group: 'Kengaytirish', path: '/motivation', icon: Sparkles },
-  { id: '19', name: 'Shtrix-kod generator va etiketka', group: 'Kengaytirish', path: '/barcodes', icon: ScanBarcode },
   { id: '20', name: 'Oflayn rejim va sinxronlash', group: 'Kengaytirish', path: '/offline', icon: WifiOff },
-  { id: '21', name: 'Mobil kassa va inkassatsiya', group: 'Kengaytirish', path: '/mobile-pos', icon: MonitorSmartphone },
   { id: '22', name: 'Uskunalar integratsiyasi', group: 'Kengaytirish', path: '/devices', icon: Workflow },
   { id: '23', name: 'Yetkazib beruvchilar va kuryerlar', group: 'Kengaytirish', path: '/suppliers', icon: Handshake },
   { id: '24', name: 'Telegram bot va shaxsiy kabinet', group: 'Kengaytirish', path: '/telegram', icon: Bot },
-  { id: '25', name: 'Narxlarni dinamik boshqarish', group: 'Kengaytirish', path: '/pricing', icon: Tags },
   { id: '26', name: 'Bron qilish va oldindan buyurtma', group: 'Kengaytirish', path: '/reservations', icon: PackageCheck },
-  { id: '27', name: 'AI savdo va talab bashorati', group: 'AI', path: '/ai-forecast', icon: Brain },
-  { id: '28', name: 'AI shaxsiy tavsiyalar', group: 'AI', path: '/ai-recommendations', icon: Sparkles },
-  { id: '29', name: 'AI dinamik aqlli narx', group: 'AI', path: '/ai-pricing', icon: LineChart },
-  { id: '30', name: 'AI mijozlar oqimi tahlili', group: 'AI', path: '/ai-traffic', icon: Store },
 ]
 
+/** "1" | 1 | "01" → "01" */
+export function normalizeModuleId(id: string | number | null | undefined): string {
+  if (id === null || id === undefined) return ''
+  const raw = String(id).trim()
+  if (!raw) return ''
+  if (/^\d+$/.test(raw)) return raw.padStart(2, '0')
+  return raw
+}
+
+export function normalizeModuleIds(ids: Array<string | number> | null | undefined): string[] {
+  const out = new Set<string>()
+  for (const id of ids || []) {
+    const n = normalizeModuleId(id)
+    if (n) out.add(n)
+  }
+  return [...out].sort()
+}
+
 export function getGrantedModules(moduleIds: string[]): PosModule[] {
-  const set = new Set(moduleIds)
+  const set = new Set(normalizeModuleIds(moduleIds))
   return POS_MODULES.filter((m) => set.has(m.id))
 }
 
@@ -92,13 +93,15 @@ export const DEFAULT_MODULE_HOTKEYS: Record<string, string> = {
   '02': 'F2',
   '03': 'F3',
   '04': 'F4',
-  '05': 'F5',
+  // F5 — brauzer Refresh; smena uchun Alt+S
+  '05': 'Alt+S',
   '06': 'F6',
   '07': 'F7',
   '08': 'F8',
   '15': 'F9',
   '20': 'F10',
-  '22': 'F11',
+  // F11 — brauzer Fullscreen; qurilmalar uchun Alt+U
+  '22': 'Alt+U',
   '17': 'F12',
   '10': 'Alt+F',
   '13': 'Alt+K',
@@ -107,14 +110,36 @@ export const DEFAULT_MODULE_HOTKEYS: Record<string, string> = {
   '26': 'Alt+B',
 }
 
+/** Brauzer rezerv tugmalari — modul hotkey sifatida ushlanmasin */
+export const BROWSER_RESERVED_HOTKEYS = new Set([
+  'F5',
+  'F11',
+  'CTRL+R',
+  'CTRL+SHIFT+R',
+  'CTRL+W',
+  'CTRL+N',
+  'CTRL+T',
+  'CTRL+L',
+])
+
+const HOTKEY_MIGRATIONS: Record<string, Record<string, string>> = {
+  '05': { F5: 'Alt+S' },
+  '22': { F11: 'Alt+U' },
+}
+
 export function getModuleHotkey(
   modId: string,
   customHotkeys?: Record<string, string>,
 ): string | undefined {
+  let raw: string | undefined
   if (customHotkeys && modId in customHotkeys) {
-    return customHotkeys[modId] || undefined
+    raw = customHotkeys[modId] || undefined
+  } else {
+    raw = DEFAULT_MODULE_HOTKEYS[modId]
   }
-  return DEFAULT_MODULE_HOTKEYS[modId]
+  if (!raw) return undefined
+  const migrated = HOTKEY_MIGRATIONS[modId]?.[cleanHotkey(raw)]
+  return migrated || raw
 }
 
 export function cleanHotkey(raw?: string | null): string {

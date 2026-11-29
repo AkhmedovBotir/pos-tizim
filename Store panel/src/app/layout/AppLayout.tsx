@@ -8,19 +8,34 @@ import { TopNav } from '@/app/layout/TopNav'
 import { OfflineBanner } from '@/app/layout/OfflineBanner'
 import { ModuleHotkeysModal } from '@/app/layout/ModuleHotkeysModal'
 import { useModuleHotkeys } from '@/shared/lib/useModuleHotkeys'
+import { useTranslation } from 'react-i18next'
 
 export function AppLayout() {
+  const { t } = useTranslation(['common', 'auth'])
+
   const { tenant, loading } = useAuth()
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 768)
   const { toast, setToast, cheatSheetOpen, setCheatSheetOpen } = useModuleHotkeys()
 
   if (loading) {
     return (
-      <div className="grid min-h-screen place-items-center text-slate-600">Yuklanmoqda...</div>
+      <div className="grid min-h-screen place-items-center text-slate-600">{t('common:loading')}</div>
     )
   }
 
-  if (!tenant) return <Navigate to="/login" replace />
+  if (!tenant) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          authFlash: t('auth:sessionRequired', {
+            defaultValue: 'Avtorizatsiya talab qilinadi. Qayta kiring.',
+          }),
+        }}
+      />
+    )
+  }
 
   return (
     <div className="flex h-dvh overflow-hidden bg-[var(--color-bg)] pt-safe pb-safe pl-safe pr-safe">

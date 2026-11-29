@@ -1,0 +1,18 @@
+{
+  "storePanel": "Панель продаж",
+  "hotkeys": "Горячие клавиши",
+  "hotkeysTitle": "Горячие клавиши (?)",
+  "buttons": "Клавиши",
+  "menu": "Меню",
+  "groups": {
+    "Operatsion": "Операции",
+    "Moliya": "Финансы",
+    "Kengaytirish": "Расширения",
+    "AI": "AI"
+  },
+  "hotkeysModalTitle": "Горячие клавиши (Hotkeys)",
+  "hotkeysModalHint": "Нажмите клавишу, чтобы сразу открыть нужный модуль",
+  "hotkeysSearch": "Поиск по модулю или клавише (например: F1, Продажи)...",
+  "moduleOpen": "Открыт",
+  "moduleDenied": "Нет доступа"
+}

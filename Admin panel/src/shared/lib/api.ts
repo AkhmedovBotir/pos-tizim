@@ -1,4 +1,6 @@
 import { API_BASE } from './config'
+import { redirectToLogin } from './authFlash'
+import { getStoredLocale } from '@/shared/i18n/locales'
 const TOKEN_KEY = 'pos_admin_token'
 
 export type Admin = {
@@ -36,6 +38,7 @@ export type TenantStatus = 'active' | 'trial' | 'inactive'
 
 export type Tenant = {
   id: number
+  store_code?: string | null
   name: string
   phone: string
   city: string
@@ -76,6 +79,33 @@ export type Role = {
   updated_at: string
 }
 
+export type PlatformAgentSettings = {
+  agent_bot_token_set: boolean
+  agent_bot_token_masked: string | null
+  agent_bot_username: string | null
+  agent_bot_active: boolean
+  ovozai_api_key_set: boolean
+  ovozai_api_key_masked: string | null
+  ovozai_webhook_secret_set: boolean
+  updated_at: string | null
+}
+
+export type PlatformAgentSettingsUpdate = {
+  agent_bot_token?: string | null
+  agent_bot_active?: boolean
+  ovozai_api_key?: string | null
+  ovozai_webhook_secret?: string | null
+  clear_agent_bot_token?: boolean
+  clear_ovozai_api_key?: boolean
+  clear_ovozai_webhook_secret?: boolean
+}
+
+export type PlatformAgentVerifyResult = {
+  ok: boolean
+  username?: string | null
+  detail?: string | null
+}
+
 export type RoleCreateInput = {
   name: string
   code: string
@@ -94,6 +124,8 @@ export type Subcategory = {
   id: number
   category_id: number
   name: string
+  name_uz?: string | null
+  name_ru?: string | null
   code: string | null
   description: string | null
   sort_order: number
@@ -105,6 +137,8 @@ export type Subcategory = {
 export type Category = {
   id: number
   name: string
+  name_uz?: string | null
+  name_ru?: string | null
   code: string | null
   description: string | null
   sort_order: number
@@ -176,6 +210,8 @@ export type Product = {
   id: number
   mxik_code: string
   name: string
+  name_uz?: string | null
+  name_ru?: string | null
   barcode: string | null
   brand: string | null
   attribute: string | null
@@ -256,6 +292,27 @@ type ApiOptions = {
   auth?: boolean
 }
 
+function formatApiDetail(data: unknown, status: number): string {
+  if (!data || typeof data !== 'object') return `API xato ${status}`
+  const detail = (data as { detail?: unknown }).detail
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (typeof item === 'string') return item
+        if (item && typeof item === 'object' && 'msg' in item) {
+          const loc = Array.isArray((item as { loc?: unknown }).loc)
+            ? (item as { loc: unknown[] }).loc.join('.')
+            : ''
+          return loc ? `${loc}: ${(item as { msg: string }).msg}` : String((item as { msg: string }).msg)
+        }
+        return JSON.stringify(item)
+      })
+      .join('; ')
+  }
+  return `API xato ${status}`
+}
+
 async function request<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -265,7 +322,12 @@ async function request<T>(path: string, options: ApiOptions = {}): Promise<T> {
     headers['Content-Type'] = 'application/json'
   }
 
-  if (options.auth !== false) {
+  const locale = getStoredLocale()
+  headers['X-Locale'] = locale
+  headers['Accept-Language'] = locale
+
+  const useAuth = options.auth !== false
+  if (useAuth) {
     const token = getToken()
     if (token) headers.Authorization = `Bearer ${token}`
   }
@@ -282,8 +344,17 @@ async function request<T>(path: string, options: ApiOptions = {}): Promise<T> {
 
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
-    const detail = typeof data.detail === 'string' ? data.detail : `API xato ${response.status}`
-    throw new Error(detail)
+    if (useAuth && typeof window !== 'undefined') {
+      const path = `${window.location.pathname}${window.location.hash}`
+      const onError = /\/(login|401|403|404|500)(\/|$|\?|#)/.test(path)
+      if (response.status === 401) {
+        setToken(null)
+        if (!onError) redirectToLogin('Sessiya tugagan. Qayta kiring.')
+      } else if (response.status === 403 && !onError) {
+        window.location.assign('/403')
+      }
+    }
+    throw new Error(formatApiDetail(data, response.status))
   }
   return data as T
 }
@@ -332,6 +403,18 @@ export const api = {
   updateRole: (id: number, payload: RoleUpdateInput) =>
     request<Role>(`/auth/roles/${id}`, { method: 'PUT', body: payload }),
   deleteRole: (id: number) => request<void>(`/auth/roles/${id}`, { method: 'DELETE' }),
+
+  getPlatformAgentSettings: () =>
+    request<PlatformAgentSettings>('/inventory/platform-agent-settings'),
+  updatePlatformAgentSettings: (payload: PlatformAgentSettingsUpdate) =>
+    request<PlatformAgentSettings>('/inventory/platform-agent-settings', {
+      method: 'PUT',
+      body: payload,
+    }),
+  verifyPlatformAgentBot: () =>
+    request<PlatformAgentVerifyResult>('/inventory/platform-agent-settings/verify', {
+      method: 'POST',
+    }),
 
   listCategories: (params: CategoryListParams = {}) => {
     const qs = new URLSearchParams()

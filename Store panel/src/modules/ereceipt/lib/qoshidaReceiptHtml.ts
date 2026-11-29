@@ -1,3 +1,4 @@
+import i18n from '@/shared/i18n'
 import { ereceiptImageSrc, type ReceiptPreview, type ReceiptTicketData } from '@/shared/lib/api'
 
 function esc(text: string) {
@@ -8,12 +9,17 @@ function esc(text: string) {
     .replace(/"/g, '&quot;')
 }
 
+function L(key: string, fallback: string) {
+  return i18n.t(`ereceipt:${key}`, { defaultValue: fallback })
+}
+
 /** Qoshida Sotuvchi receiptPrinter.ts dizayni */
 export function buildQoshidaPrintHtml(
   ticket: ReceiptTicketData,
   paperMm: 58 | 80 = 80,
 ): string {
   const maxW = paperMm === 80 ? 76 : 54
+  const sum = L('sum', "so'm")
   const logoHtml =
     ticket.logo_url
       ? `<div class="logo"><img src="${ereceiptImageSrc(ticket.logo_url)}" alt="" style="width:${Math.min(100, Math.max(15, ticket.logo_width_percent || 40))}%" /></div>`
@@ -23,8 +29,11 @@ export function buildQoshidaPrintHtml(
     .map((t) => `<p class="meta" style="text-align:center">${esc(t)}</p>`)
     .join('')
 
+  const custPrefix = L('customer', 'Mijoz:')
   const customerHtml = ticket.customer_line
-    ? `<p class="meta">Mijoz: ${esc(ticket.customer_line.replace(/^Mijoz:\s*/i, ''))}</p>`
+    ? `<p class="meta">${esc(custPrefix)} ${esc(
+        ticket.customer_line.replace(/^(Mijoz|Мижоз|Клиент):\s*/i, ''),
+      )}</p>`
     : ''
 
   const rows = (ticket.items || [])
@@ -41,22 +50,22 @@ export function buildQoshidaPrintHtml(
   const paidBits: string[] = []
   if (ticket.discount) {
     paidBits.push(
-      `<div class="sum"><span>Chegirma:</span><span>${esc(ticket.discount)} so'm</span></div>`,
+      `<div class="sum"><span>${esc(L('discount', 'Chegirma:'))}</span><span>${esc(ticket.discount)} ${esc(sum)}</span></div>`,
     )
   }
   if (ticket.cash_amount) {
     paidBits.push(
-      `<div class="sum"><span>Qabul qilindi:</span><span>${esc(ticket.cash_amount)} so'm</span></div>`,
+      `<div class="sum"><span>${esc(L('cash', 'Qabul qilindi:'))}</span><span>${esc(ticket.cash_amount)} ${esc(sum)}</span></div>`,
     )
   }
   if (ticket.card_amount) {
     paidBits.push(
-      `<div class="sum"><span>Karta:</span><span>${esc(ticket.card_amount)} so'm</span></div>`,
+      `<div class="sum"><span>${esc(L('card', 'Karta:'))}</span><span>${esc(ticket.card_amount)} ${esc(sum)}</span></div>`,
     )
   }
   if (ticket.change_amount) {
     paidBits.push(
-      `<div class="sum bold"><span>Qaytim:</span><span>${esc(ticket.change_amount)} so'm</span></div>`,
+      `<div class="sum bold"><span>${esc(L('change', 'Qaytim:'))}</span><span>${esc(ticket.change_amount)} ${esc(sum)}</span></div>`,
     )
   }
 
@@ -65,14 +74,14 @@ export function buildQoshidaPrintHtml(
   <table>
     <thead>
       <tr>
-        <th>Mahsulot</th>
-        <th class="num">Soni</th>
-        <th class="num">Narxi</th>
-        <th class="num">Jami</th>
+        <th>${esc(L('product', 'Mahsulot'))}</th>
+        <th class="num">${esc(L('qty', 'Soni'))}</th>
+        <th class="num">${esc(L('price', 'Narxi'))}</th>
+        <th class="num">${esc(L('lineTotal', 'Jami'))}</th>
       </tr>
     </thead>
     <tbody>
-      ${rows || '<tr><td colspan="4" style="text-align:center">Mahsulot yo\'q</td></tr>'}
+      ${rows || `<tr><td colspan="4" style="text-align:center">${esc(L('noItems', "Mahsulot yo'q"))}</td></tr>`}
     </tbody>
   </table>`
     : ''
@@ -80,19 +89,32 @@ export function buildQoshidaPrintHtml(
   const totalsBlock = ticket.show_totals
     ? `<hr>
   <div class="sum main-total">
-    <span>JAMI TO'LOV:</span>
-    <span>${esc(ticket.total)} so'm</span>
+    <span>${esc(L('grandTotal', "JAMI TO'LOV:"))}</span>
+    <span>${esc(ticket.total)} ${esc(sum)}</span>
   </div>
   <div class="sum">
-    <span>To'lov turi:</span>
+    <span>${esc(L('paymentType', "To'lov turi:"))}</span>
     <span class="bold">${esc(ticket.payment_label)}</span>
   </div>
   ${paidBits.join('')}`
     : ''
 
-  const thanks = (ticket.footer_lines || ['Xaridingiz uchun rahmat!'])
+  const thanks = (ticket.footer_lines || [L('thanks', 'Xaridingiz uchun rahmat!')])
     .map((t) => `<p class="thanks">${esc(t)}</p>`)
     .join('')
+
+  const qrSrc = ticket.qr_image_data_url
+    ? ereceiptImageSrc(ticket.qr_image_data_url)
+    : ''
+  const qrCaption = (ticket.qr_caption || '').trim()
+  const qrBlock =
+    qrSrc || ticket.market_url
+      ? `<div class="qr-block">
+    ${qrCaption ? `<p class="qr-caption">${esc(qrCaption)}</p>` : ''}
+    ${qrSrc ? `<img class="qr-img" src="${qrSrc}" alt="QR" />` : ''}
+    ${!qrSrc && ticket.market_url ? `<p class="qr-url">${esc(ticket.market_url)}</p>` : ''}
+  </div>`
+      : ''
 
   return `<!doctype html>
 <html>
@@ -100,29 +122,67 @@ export function buildQoshidaPrintHtml(
   <meta charset="utf-8">
   <title></title>
   <style>
-    @page { size: ${paperMm}mm auto; margin: 0; }
+    /* Termal rulon: faqat eni paperMm — A4 emas */
+    @page {
+      size: ${paperMm}mm auto;
+      margin: 0;
+    }
+    @media print {
+      @page {
+        size: ${paperMm}mm auto;
+        margin: 0 !important;
+      }
+      html, body {
+        width: ${paperMm}mm !important;
+        max-width: ${paperMm}mm !important;
+        min-width: ${paperMm}mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        background: #fff !important;
+        transform: none !important;
+        writing-mode: horizontal-tb !important;
+      }
+      body {
+        padding: 2.5mm 2.5mm 14mm 2.5mm !important;
+      }
+      .ticket {
+        width: 100% !important;
+        max-width: 100% !important;
+        transform: none !important;
+      }
+    }
     * {
       box-sizing: border-box;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
-    html, body {
+    html {
       margin: 0;
       padding: 0;
-      width: 100%;
+      width: ${paperMm}mm;
       background: #fff;
+      writing-mode: horizontal-tb;
     }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       font-size: 12px;
       line-height: 1.3;
       color: #000;
-      padding: 3mm 4mm 0 4mm;
+      margin: 0;
+      padding: 3mm 4mm 14mm 4mm;
+      width: ${paperMm}mm;
+      max-width: ${paperMm}mm;
+      page-break-inside: avoid !important;
+      break-inside: avoid !important;
+      page-break-after: avoid !important;
+      writing-mode: horizontal-tb;
+      transform: none;
+    }
+    .ticket {
       width: 100%;
       max-width: ${maxW}mm;
       margin: 0 auto;
-      page-break-inside: avoid !important;
-      break-inside: avoid !important;
     }
     .logo { text-align: center; margin: 2px 0 4px; }
     .logo img { max-height: 48px; object-fit: contain; }
@@ -195,6 +255,28 @@ export function buildQoshidaPrintHtml(
       margin-bottom: 0 !important;
       padding-bottom: 0 !important;
     }
+    .qr-block {
+      text-align: center;
+      margin: 6px 0 2px;
+    }
+    .qr-caption {
+      font-size: 10.5px;
+      font-weight: 600;
+      margin: 0 0 4px;
+      line-height: 1.25;
+    }
+    .qr-img {
+      display: block;
+      width: 42%;
+      max-width: 160px;
+      margin: 0 auto;
+      image-rendering: pixelated;
+    }
+    .qr-url {
+      font-size: 9px;
+      word-break: break-all;
+      margin: 2px 0 0;
+    }
     hr {
       border: none;
       border-top: 1px dashed #000;
@@ -203,20 +285,30 @@ export function buildQoshidaPrintHtml(
     .cut-line {
       border: none;
       border-top: 1.5px dashed #000 !important;
-      margin-top: 7px !important;
-      margin-bottom: 2px !important;
+      margin-top: 8px !important;
+      margin-bottom: 0 !important;
       width: 100%;
+    }
+    .seller {
+      text-align: center;
+      font-size: 11px;
+      margin: 1.5px 0 2px;
     }
   </style>
 </head>
 <body>
+  <div class="ticket">
   <div class="header-row">
     <span>${esc(ticket.check_label)}</span>
     <span>${esc(ticket.datetime)}</span>
   </div>
   ${logoHtml}
   <h1>${esc(ticket.shop_name)}</h1>
-  <p class="meta" style="text-align: center; margin-bottom: 2px;">Sotuvchi: ${esc(ticket.seller_name)}</p>
+  ${
+    (ticket.seller_name || '').trim()
+      ? `<p class="seller">Sotuvchi: ${esc(ticket.seller_name)}</p>`
+      : ''
+  }
   ${extraHtml}
   ${customerHtml}
   ${itemsBlock}
@@ -224,7 +316,9 @@ export function buildQoshidaPrintHtml(
   <hr>
   <p class="paid">${esc(ticket.status_text)}</p>
   ${thanks}
+  ${qrBlock}
   <hr class="cut-line">
+  </div>
 </body>
 </html>`
 }

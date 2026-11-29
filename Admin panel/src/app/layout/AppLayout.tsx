@@ -7,7 +7,9 @@ import { TopNav } from '@/app/layout/TopNav'
 
 export function AppLayout() {
   const { admin, loading } = useAuth()
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches,
+  )
 
   if (loading) {
     return (
@@ -18,7 +20,13 @@ export function AppLayout() {
   }
 
   if (!admin) {
-    return <Navigate to="/login" replace />
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ authFlash: 'Avtorizatsiya talab qilinadi. Qayta kiring.' }}
+      />
+    )
   }
 
   return (

@@ -1,0 +1,10 @@
+{
+  "dashboard": {
+    "titleGreeting": "Салом, {{name}}",
+    "description": "Оқ + яшил + teal — платформа бошқаруви."
+  },
+  "tenants": {
+    "title": "Дўконлар",
+    "description": "Савдо нуқталари CRUD ва модул рухсатлари."
+  }
+}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import {
   X,
   Keyboard,
@@ -24,18 +25,27 @@ type Props = {
 const GROUP_ORDER: ModuleGroup[] = ['Operatsion', 'Moliya', 'Kengaytirish', 'AI']
 
 export function ModuleHotkeysModal({ open, onClose }: Props) {
+  const { t } = useTranslation(['layout', 'nav', 'common'])
   const navigate = useNavigate()
   const { moduleHotkeys, hasModule } = useAuth()
   const [filter, setFilter] = useState('')
+  const moduleLabel = (id: string, fallback: string) =>
+    t(`nav:module.${id}`, { defaultValue: fallback })
+  const groupLabel = (group: ModuleGroup) =>
+    t(`layout:groups.${group}`, { defaultValue: group })
 
   if (!open) return null
 
   const filtered = POS_MODULES.filter((m) => {
     const hotkey = getModuleHotkey(m.id, moduleHotkeys)
+    const label = moduleLabel(m.id, m.name)
+    const gLabel = groupLabel(m.group)
+    const q = filter.toLowerCase()
     const matchesQuery =
-      m.name.toLowerCase().includes(filter.toLowerCase()) ||
-      m.group.toLowerCase().includes(filter.toLowerCase()) ||
-      (hotkey && hotkey.toLowerCase().includes(filter.toLowerCase()))
+      label.toLowerCase().includes(q) ||
+      gLabel.toLowerCase().includes(q) ||
+      m.name.toLowerCase().includes(q) ||
+      (hotkey && hotkey.toLowerCase().includes(q))
     return matchesQuery
   })
 
@@ -63,9 +73,13 @@ export function ModuleHotkeysModal({ open, onClose }: Props) {
               <Keyboard size={20} />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Tezkor tugmalar (Hotkeys)</h2>
+              <h2 className="text-base font-semibold text-slate-900">
+                {t('layout:hotkeysModalTitle', { defaultValue: 'Tezkor tugmalar (Hotkeys)' })}
+              </h2>
               <p className="text-xs text-slate-500">
-                Klaviaturadan tugmani bosib darhol kerakli modulga o‘ting
+                {t('layout:hotkeysModalHint', {
+                  defaultValue: 'Klaviaturadan tugmani bosib darhol kerakli modulga o‘ting',
+                })}
               </p>
             </div>
           </div>
@@ -89,7 +103,9 @@ export function ModuleHotkeysModal({ open, onClose }: Props) {
               type="text"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="Modul nomi yoki tugma bo‘yicha qidirish (masalan: F1, Savdo)..."
+              placeholder={t('layout:hotkeysSearch', {
+                defaultValue: 'Modul nomi yoki tugma bo‘yicha qidirish (masalan: F1, Savdo)...',
+              })}
               className="w-full rounded-lg border border-slate-200 bg-slate-50/50 py-1.5 pl-9 pr-3 text-sm placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:outline-hidden"
               autoFocus
             />
@@ -105,7 +121,7 @@ export function ModuleHotkeysModal({ open, onClose }: Props) {
             return (
               <div key={group} className="space-y-1.5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  {group}
+                  {groupLabel(group)}
                 </p>
                 <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-white">
                   {list.map((mod) => {
@@ -136,15 +152,17 @@ export function ModuleHotkeysModal({ open, onClose }: Props) {
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-medium text-slate-800">
-                                {mod.name}
+                                {moduleLabel(mod.id, mod.name)}
                               </span>
                               {permitted ? (
                                 <span className="inline-flex items-center gap-0.5 rounded bg-emerald-50 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-700">
-                                  <CheckCircle2 size={11} /> Ochiq
+                                  <CheckCircle2 size={11} />{' '}
+                                  {t('layout:moduleOpen', { defaultValue: 'Ochiq' })}
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-0.5 rounded bg-rose-50 px-1.5 py-0.2 text-[10px] font-semibold text-rose-700">
-                                  <Lock size={11} /> Ruxsat yo‘q
+                                  <Lock size={11} />{' '}
+                                  {t('layout:moduleDenied', { defaultValue: 'Ruxsat yo‘q' })}
                                 </span>
                               )}
                             </div>

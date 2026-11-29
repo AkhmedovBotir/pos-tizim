@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
 import { Medal, Settings2, Trophy, User } from 'lucide-react'
 import {
@@ -104,6 +105,7 @@ function ProgressBar({ pct, label }: { pct: number; label: string }) {
 }
 
 export function MotivationPage() {
+  const { t } = useTranslation('pages')
   const { hasModule, actor } = useAuth()
   const allowed = hasModule(MODULE_ID)
   const initial = presetMonth()
@@ -185,8 +187,10 @@ export function MotivationPage() {
 
   return (
     <PageShell
-      title="Kassir motivatsiyasi"
-      description="Reyting, ball, daraja va kunlik/oylik maqsadlar."
+      title={t('motivation.title', { defaultValue: 'Kassir motivatsiyasi' })}
+      description={t('motivation.description', {
+        defaultValue: 'Reyting, ball, daraja va kunlik/oylik maqsadlar.',
+      })}
     >
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
@@ -246,7 +250,7 @@ export function MotivationPage() {
         ) : null}
 
         {loading ? (
-          <p className="text-sm text-slate-500">Yuklanmoqda…</p>
+          <p className="text-sm text-slate-500">{t('common:loading')}</p>
         ) : null}
 
         {!loading && tab === 'board' && board ? (

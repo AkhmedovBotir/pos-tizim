@@ -1,15 +1,14 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { Navigate } from 'react-router-dom'
 import {
   Bike,
   Bookmark,
   Check,
-  Eye,
   Plus,
   Printer,
   Search,
   Settings2,
-  Store,
   Trash2,
   X,
 } from 'lucide-react'
@@ -30,10 +29,19 @@ import { PhoneInput } from '@/shared/ui/PhoneInput'
 import { Pagination } from '@/shared/ui/Pagination'
 import { Modal } from '@/shared/ui/Modal'
 import { AssignCourierModal } from '../components/AssignCourierModal'
-import { ReservationReceiptModal } from '../components/ReservationReceiptModal'
+import { MarketSettingsPanel } from '@/modules/market/components/MarketSettingsPanel'
 import { printReceipt } from '@/modules/ereceipt/lib/receiptPrinter'
 
 const MODULE_ID = '26'
+const ERECEIPT_MODULE = '15'
+
+function snackTime() {
+  return new Date().toLocaleTimeString('uz-UZ', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+}
 
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Qoralama',
@@ -64,8 +72,10 @@ type DraftLine = {
 }
 
 export function ReservationsPage() {
+  const { t } = useTranslation(['pages', 'common'])
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
+  const canEreceipt = hasModule(ERECEIPT_MODULE)
 
   const [items, setItems] = useState<Reservation[]>([])
   const [loading, setLoading] = useState(true)
@@ -117,7 +127,19 @@ export function ReservationsPage() {
   const [fulfillSupplierId, setFulfillSupplierId] = useState<string>('')
   const [suppliersList, setSuppliersList] = useState<Supplier[]>([])
   const [assignCourierItem, setAssignCourierItem] = useState<Reservation | null>(null)
-  const [receiptItem, setReceiptItem] = useState<Reservation | null>(null)
+  const [mainTab, setMainTab] = useState<'orders' | 'market'>('orders')
+  const [snackbar, setSnackbar] = useState<{
+    id: number
+    title: string
+    detail?: string
+    time: string
+  } | null>(null)
+
+  useEffect(() => {
+    if (!snackbar) return
+    const timer = window.setTimeout(() => setSnackbar(null), 4500)
+    return () => window.clearTimeout(timer)
+  }, [snackbar])
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -126,6 +148,36 @@ export function ReservationsPage() {
     }, 300)
     return () => window.clearTimeout(t)
   }, [search])
+
+  const printReservationCheck = async (reservationId: number, label = 'Bron') => {
+    if (!canEreceipt) {
+      setSnackbar({
+        id: Date.now(),
+        title: `${label} #${reservationId}`,
+        detail: 'Elektron chek moduli ochilmagan',
+        time: snackTime(),
+      })
+      return
+    }
+    try {
+      const preview = await api.getReservationReceipt(reservationId)
+      const res = await printReceipt(preview)
+      setSnackbar({
+        id: Date.now(),
+        title: `${label} #${reservationId} chop etishga yuborildi`,
+        detail: res.detail || 'Printerga chop buyrug‘i uzatildi',
+        time: snackTime(),
+      })
+    } catch (err) {
+      console.warn('Chek chop etish xatosi:', err)
+      setSnackbar({
+        id: Date.now(),
+        title: `${label} #${reservationId} chop xatosi`,
+        detail: err instanceof Error ? err.message : 'Chop buyrug‘i yuborilmadi',
+        time: snackTime(),
+      })
+    }
+  }
 
   const loadSettings = useEffectEvent(async () => {
     try {
@@ -376,13 +428,7 @@ export function ReservationsPage() {
           supplier_name: sup ? sup.name : detail.supplier_name || 'Kuryer',
           supplier_phone: sup ? sup.phone : detail.supplier_phone,
         })
-        // Avtomatik chek chop etish buyrug'i
-        try {
-          const preview = await api.getReservationReceipt(updated.id)
-          void printReceipt(preview)
-        } catch (printErr) {
-          console.warn('Avtomatik chek chop etish xatosi:', printErr)
-        }
+        void printReservationCheck(updated.id, 'Bron')
       }
       setDetail(updated)
       await load()
@@ -397,34 +443,60 @@ export function ReservationsPage() {
 
   return (
     <PageShell
-      title="Bron va oldindan buyurtma"
-      description="Mahsulotni bronlash, zakalat olish, muddat tugagach omborga qaytarish."
+      title={t('reservations.title', { defaultValue: 'Bron va oldindan buyurtma' })}
+      description={t('reservations.description', {
+        defaultValue: 'Mahsulotni bronlash, zakalat olish, muddat tugagach omborga qaytarish.',
+      })}
       actions={
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/market"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <Store size={16} />
-            Online market
-          </Link>
-          <Button variant="secondary" onClick={openSettings}>
-            <Settings2 size={16} />
-            Bron sozlamalari
-          </Button>
-          <Button onClick={openCreate} disabled={settings?.is_active === false}>
-            <Plus size={16} />
-            Yangi bron
-          </Button>
-        </div>
+        mainTab === 'orders' ? (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={openSettings}>
+              <Settings2 size={16} />
+              Bron sozlamalari
+            </Button>
+            <Button onClick={openCreate} disabled={settings?.is_active === false}>
+              <Plus size={16} />
+              Yangi bron
+            </Button>
+          </div>
+        ) : null
       }
     >
-      {settings?.is_active === false ? (
+      <div className="mb-4 flex gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1">
+        <button
+          type="button"
+          onClick={() => setMainTab('orders')}
+          className={`flex-1 rounded-xl px-3 py-2 text-sm font-medium transition ${
+            mainTab === 'orders'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          {t('reservations.tabOrders', { defaultValue: 'Buyurtmalar' })}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMainTab('market')}
+          className={`flex-1 rounded-xl px-3 py-2 text-sm font-medium transition ${
+            mainTab === 'market'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          {t('reservations.tabMarket', { defaultValue: 'Market' })}
+        </button>
+      </div>
+
+      {mainTab === 'market' ? <MarketSettingsPanel /> : null}
+
+      {mainTab === 'orders' && settings?.is_active === false ? (
         <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
           Bron dasturi sozlamalarda o‘chirilgan. Yoqing yoki sozlang.
         </p>
       ) : null}
 
+      {mainTab === 'orders' ? (
+      <>
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
           <p className="text-xs text-slate-500">Faol bronlar</p>
@@ -472,7 +544,7 @@ export function ReservationsPage() {
         ) : null}
 
         {loading ? (
-          <p className="text-sm text-slate-500">Yuklanmoqda...</p>
+          <p className="text-sm text-slate-500">{t('common:loading')}</p>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-10 text-slate-500">
             <Bookmark size={28} className="text-slate-300" />
@@ -485,6 +557,7 @@ export function ReservationsPage() {
                 <tr className="border-b border-slate-100 text-xs tracking-wide text-slate-500 uppercase">
                   <th className="px-2 py-2 font-medium">#</th>
                   <th className="px-2 py-2 font-medium">Mijoz</th>
+                  <th className="px-2 py-2 font-medium">Manba</th>
                   <th className="px-2 py-2 font-medium">Kuryer / Yetkazuvchi</th>
                   <th className="px-2 py-2 font-medium">Holat</th>
                   <th className="px-2 py-2 font-medium">Summa</th>
@@ -506,6 +579,21 @@ export function ReservationsPage() {
                       {r.customer_phone ? (
                         <p className="text-xs text-slate-500">{r.customer_phone}</p>
                       ) : null}
+                    </td>
+                    <td className="px-2 py-2.5">
+                      {r.created_by_actor === 'market' ? (
+                        <span className="inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800">
+                          Market
+                        </span>
+                      ) : r.created_by_actor === 'telegram' ? (
+                        <span className="inline-flex rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-800">
+                          Telegram
+                        </span>
+                      ) : (
+                        <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                          {r.created_by_name || 'Do‘kon'}
+                        </span>
+                      )}
                     </td>
                     <td className="px-2 py-2.5" onClick={(e) => e.stopPropagation()}>
                       {r.supplier_name ? (
@@ -573,11 +661,11 @@ export function ReservationsPage() {
                         type="button"
                         variant="secondary"
                         className="!px-2.5 !py-1 text-xs inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 hover:bg-emerald-100"
-                        title="Elektron chekni ko‘rish va chop etish"
-                        aria-label="Ko‘rish"
-                        onClick={() => setReceiptItem(r)}
+                        title="Elektron chekni chop etish"
+                        aria-label="Chek"
+                        onClick={() => void printReservationCheck(r.id, 'Bron')}
                       >
-                        <Eye size={14} />
+                        <Printer size={14} />
                         Chek
                       </Button>
                     </td>
@@ -600,6 +688,8 @@ export function ReservationsPage() {
           }}
         />
       </Box>
+      </>
+      ) : null}
 
       {/* Sozlamalar */}
       <Modal
@@ -763,10 +853,12 @@ export function ReservationsPage() {
                   <button
                     type="button"
                     onClick={() => addProduct(p)}
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50"
+                    className="flex w-full items-start justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50"
                   >
-                    <span className="truncate">{p.product_name}</span>
-                    <span className="text-xs text-slate-500">
+                    <span className="min-w-0 flex-1 whitespace-normal break-words">
+                      {p.product_name}
+                    </span>
+                    <span className="shrink-0 text-xs text-slate-500">
                       {num(p.qty)} · {money(num(p.sell_price))}
                     </span>
                   </button>
@@ -778,7 +870,9 @@ export function ReservationsPage() {
           {draftLines.map((l) => (
             <div key={l.key} className="rounded-xl border border-slate-200 p-3">
               <div className="mb-2 flex items-start justify-between gap-2">
-                <p className="text-sm font-medium">{l.product_name}</p>
+                <p className="min-w-0 flex-1 whitespace-normal break-words text-sm font-medium">
+                  {l.product_name}
+                </p>
                 <button
                   type="button"
                   className="text-rose-600"
@@ -910,10 +1004,16 @@ export function ReservationsPage() {
 
             <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
               {detail.lines.map((l) => (
-                <li key={l.id} className="flex justify-between gap-2 px-3 py-2">
-                  <span className="min-w-0 flex-1 truncate">{l.product_name}</span>
-                  <span>×{num(l.qty)}</span>
-                  <span>{money(num(l.line_total))}</span>
+                <li
+                  key={l.id}
+                  className="flex flex-col gap-1 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+                >
+                  <span className="min-w-0 flex-1 whitespace-normal break-words text-slate-800">
+                    {l.product_name}
+                  </span>
+                  <span className="shrink-0 text-slate-600 tabular-nums">
+                    ×{num(l.qty)} · {money(num(l.line_total))}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -1013,7 +1113,7 @@ export function ReservationsPage() {
                 type="button"
                 variant="secondary"
                 className="inline-flex items-center gap-1.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100"
-                onClick={() => setReceiptItem(detail)}
+                onClick={() => void printReservationCheck(detail.id, 'Bron')}
               >
                 <Printer size={15} />
                 Elektron chek
@@ -1066,12 +1166,34 @@ export function ReservationsPage() {
         }}
       />
 
-      {/* Elektron chek ko'rish va chop etish modali */}
-      <ReservationReceiptModal
-        reservation={receiptItem}
-        open={Boolean(receiptItem)}
-        onClose={() => setReceiptItem(null)}
-      />
+      {snackbar ? (
+        <aside
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-2xl shadow-emerald-950/15 animate-in fade-in slide-in-from-bottom-5 duration-200"
+        >
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
+            <Printer size={18} />
+          </div>
+          <div className="min-w-0 flex-1 leading-snug">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-slate-900">{snackbar.title}</p>
+              <span className="text-[10px] font-medium text-slate-400">{snackbar.time}</span>
+            </div>
+            {snackbar.detail ? (
+              <p className="mt-0.5 truncate text-xs text-slate-500">{snackbar.detail}</p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => setSnackbar(null)}
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            aria-label={t('common:close', { defaultValue: 'Yopish' })}
+          >
+            <X size={14} />
+          </button>
+        </aside>
+      ) : null}
     </PageShell>
   )
 }

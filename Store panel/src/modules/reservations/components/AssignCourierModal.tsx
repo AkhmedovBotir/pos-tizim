@@ -3,6 +3,7 @@ import { Bike, Check, Phone, UserCheck } from 'lucide-react'
 import { api, type Reservation, type Supplier } from '@/shared/lib/api'
 import { Modal } from '@/shared/ui/Modal'
 import { Button } from '@/shared/ui/Button'
+import { useTranslation } from 'react-i18next'
 
 type Props = {
   reservation: Reservation | null
@@ -17,6 +18,8 @@ export function AssignCourierModal({
   onClose,
   onAssigned,
 }: Props) {
+  const { t } = useTranslation('common')
+
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>('')
   const [loading, setLoading] = useState(false)
@@ -105,7 +108,7 @@ export function AssignCourierModal({
             Yetkazib beruvchi / Kuryer tanlang <span className="text-rose-500">*</span>
           </label>
           {loading ? (
-            <p className="text-sm text-slate-400 py-3 text-center">Yuklanmoqda...</p>
+            <p className="text-sm text-slate-400 py-3 text-center">{t('common:loading')}</p>
           ) : suppliers.length === 0 ? (
             <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50 p-4 text-center text-xs text-amber-800">
               <p className="font-semibold">Yetkazib beruvchilar mavjud emas</p>

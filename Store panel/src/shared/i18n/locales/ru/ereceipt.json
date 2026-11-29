@@ -1,0 +1,20 @@
+{
+  "product": "Товар",
+  "qty": "Кол-во",
+  "price": "Цена",
+  "lineTotal": "Сумма",
+  "grandTotal": "ИТОГО:",
+  "paymentType": "Тип оплаты:",
+  "discount": "Скидка:",
+  "cash": "Принято:",
+  "card": "Карта:",
+  "change": "Сдача:",
+  "customer": "Клиент:",
+  "noItems": "Нет товаров",
+  "electronicReceipt": "Электронный чек",
+  "sum": "сум",
+  "thanks": "Спасибо за покупку!",
+  "seller": "Продавец: {{name}}",
+  "noReceipt": "Чека нет",
+  "previewCaption": "Дизайн Qoshida · {{mm}} мм"
+}

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router-dom'
 import {
   CheckCircle2,
@@ -14,6 +15,8 @@ import {
 import {
   api,
   type DeviceSettings,
+  type ReceiptPreview,
+  type ReceiptTicketData,
 } from '@/shared/lib/api'
 import {
   detectPlatform,
@@ -21,6 +24,14 @@ import {
   type ElectronUsbDevice,
 } from '@/shared/lib/platform'
 import { useAuth } from '@/shared/auth/AuthContext'
+import {
+  DEFAULT_WINDOWS_PRINTER,
+  listAgentPrinters,
+  normalizeWindowsPrinterName,
+  pingLocalPrintAgent,
+  printReceipt,
+  startPrintService,
+} from '@/modules/ereceipt/lib/receiptPrinter'
 import { PageShell } from '@/shared/ui/PageShell'
 import { Box } from '@/shared/ui/Box'
 import { Button } from '@/shared/ui/Button'
@@ -44,7 +55,21 @@ function StatusPill({ status }: { status: Status }) {
   )
 }
 
+function pickBestPrinter(
+  list: ElectronPrinterInfo[],
+  preferred?: string,
+): ElectronPrinterInfo | undefined {
+  const pref = normalizeWindowsPrinterName(preferred)
+  return (
+    list.find((p) => p.name === pref || p.displayName === pref) ||
+    list.find((p) => /xprinter/i.test(p.name + ' ' + (p.displayName || ''))) ||
+    list.find((p) => p.isDefault) ||
+    list[0]
+  )
+}
+
 export function DevicesPage() {
+  const { t } = useTranslation('pages')
   const { hasModule } = useAuth()
   const allowed = hasModule(MODULE_ID)
   const isElectron = detectPlatform() === 'electron'
@@ -59,13 +84,114 @@ export function DevicesPage() {
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
   const [saving, setSaving] = useState(false)
+  const [agentStatus, setAgentStatus] = useState<Status>('idle')
+  const [agentDetail, setAgentDetail] = useState('')
+  const [starting, setStarting] = useState(false)
 
-  // Scanner test (HID keyboard wedge)
   const [scanBuf, setScanBuf] = useState('')
   const [lastScan, setLastScan] = useState('')
   const [scanHistory, setScanHistory] = useState<string[]>([])
   const lastKeyAt = useRef(0)
   const scanListening = useRef(true)
+
+  const refreshAgentStatus = useEffectEvent(async () => {
+    setAgentStatus('checking')
+    const res = await pingLocalPrintAgent()
+    if (res.ok) {
+      setAgentStatus('ok')
+      setAgentDetail(
+        res.defaultPrinter
+          ? `${res.detail || 'Windows'} · ${res.defaultPrinter}`
+          : res.detail || 'Chop tayyor',
+      )
+    } else {
+      setAgentStatus('fail')
+      setAgentDetail(res.detail || 'Chop o‘chiq')
+    }
+  })
+
+  const enablePrint = async () => {
+    setStarting(true)
+    setError('')
+    setOk('')
+    try {
+      const res = await startPrintService()
+      if (res.ok) {
+        setOk(res.detail)
+        setAgentStatus('ok')
+        setAgentDetail(
+          res.defaultPrinter
+            ? `Windows · ${res.defaultPrinter}`
+            : res.detail,
+        )
+        setPrinterStatus('ok')
+        const picked = await loadLocalPrinters(
+          res.defaultPrinter || settings?.printer_name || DEFAULT_WINDOWS_PRINTER,
+        )
+        if (picked && settings) {
+          const name = normalizeWindowsPrinterName(picked)
+          if (name !== settings.printer_name) {
+            void save({ printer_name: name })
+          }
+        }
+      } else {
+        setError(res.detail)
+        setAgentStatus('fail')
+        setAgentDetail('Chop o‘chiq')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Yoqish xatosi')
+      setAgentStatus('fail')
+    } finally {
+      setStarting(false)
+    }
+  }
+
+  const loadLocalPrinters = useEffectEvent(async (preferredName?: string) => {
+    setPrinterStatus('checking')
+    try {
+      if (window.electronAPI?.listPrinters) {
+        const res = await window.electronAPI.listPrinters()
+        if (res.ok && res.printers.length) {
+          setPrinters(res.printers)
+          const match = pickBestPrinter(res.printers, preferredName)
+          setPrinterStatus(match ? 'ok' : 'fail')
+          return match?.name ?? null
+        }
+      }
+
+      const agent = await listAgentPrinters()
+      if (agent.ok && agent.printers.length) {
+        const mapped: ElectronPrinterInfo[] = agent.printers.map((p) => ({
+          name: p.name,
+          displayName: p.displayName || p.name,
+          description: p.description || '',
+          status: 0,
+          isDefault: Boolean(p.isDefault),
+        }))
+        setPrinters(mapped)
+        const match = pickBestPrinter(mapped, preferredName)
+        setPrinterStatus(match ? 'ok' : 'fail')
+        return match?.name ?? null
+      }
+
+      setPrinters([
+        {
+          name: DEFAULT_WINDOWS_PRINTER,
+          displayName: DEFAULT_WINDOWS_PRINTER,
+          description: 'Windows',
+          status: 0,
+          isDefault: true,
+        },
+      ])
+      setPrinterStatus('fail')
+      return DEFAULT_WINDOWS_PRINTER
+    } catch {
+      setPrinters([])
+      setPrinterStatus('fail')
+      return null
+    }
+  })
 
   const load = useEffectEvent(async () => {
     if (!allowed) return
@@ -73,6 +199,26 @@ export function DevicesPage() {
     try {
       const s = await api.getDeviceSettings()
       setSettings(s)
+      void refreshAgentStatus()
+      const picked = await loadLocalPrinters(s.printer_name)
+      const normalized = normalizeWindowsPrinterName(picked || s.printer_name)
+      if (normalized && normalized !== s.printer_name) {
+        const next = await api.updateDeviceSettings({
+          printer_name: normalized,
+          printer_connection: s.printer_connection,
+          paper_width_mm: s.paper_width_mm,
+          auto_print: s.auto_print,
+          scanner_enabled: s.scanner_enabled,
+          scanner_name: s.scanner_name,
+          scanner_suffix: s.scanner_suffix,
+          scanner_max_interval_ms: s.scanner_max_interval_ms,
+        })
+        setSettings(next)
+      }
+      if (window.electronAPI?.listUsbDevices) {
+        const usb = await window.electronAPI.listUsbDevices()
+        if (usb.ok) setUsbList(usb.devices)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sozlama yuklanmadi')
     }
@@ -89,7 +235,6 @@ export function DevicesPage() {
     const onKey = (e: KeyboardEvent) => {
       if (!scanListening.current) return
       const tag = (e.target as HTMLElement | null)?.tagName
-      // Form inputlarda faqat test maydonida emas — global HID skaner
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
         const el = e.target as HTMLInputElement
         if (el.dataset?.scannerTest !== '1') return
@@ -133,34 +278,15 @@ export function DevicesPage() {
     setScannerStatus('checking')
 
     let foundPrinter = false
-    let printerName = settings.printer_name
+    let printerName = normalizeWindowsPrinterName(settings.printer_name)
     let usbDevices: ElectronUsbDevice[] = []
 
     try {
-      if (window.electronAPI?.listPrinters) {
-        const res = await window.electronAPI.listPrinters()
-        if (res.ok) {
-          setPrinters(res.printers)
-          const match =
-            res.printers.find(
-              (p) =>
-                p.name === settings.printer_name ||
-                p.displayName === settings.printer_name,
-            ) ||
-            res.printers.find((p) => /xprinter|thermal|pos/i.test(p.name)) ||
-            res.printers.find((p) => p.isDefault)
-          if (match) {
-            foundPrinter = true
-            printerName = match.name
-          } else if (res.printers.length) {
-            foundPrinter = true
-            printerName = res.printers[0].name
-          }
-        }
-      } else {
-        // Brauzer: qo‘lda tanlangan nomni «mavjud» deb hisoblaymiz
-        foundPrinter = Boolean(settings.printer_name.trim())
-        setPrinters([])
+      void refreshAgentStatus()
+      const picked = await loadLocalPrinters(settings.printer_name)
+      if (picked) {
+        foundPrinter = true
+        printerName = normalizeWindowsPrinterName(picked)
       }
 
       if (window.electronAPI?.listUsbDevices) {
@@ -168,13 +294,13 @@ export function DevicesPage() {
         if (usb.ok) {
           usbDevices = usb.devices
           setUsbList(usb.devices)
-          const hasScan = usb.devices.some((d) => d.kind === 'scanner' || /scan|hid|barcode/i.test(d.name))
+          const hasScan = usb.devices.some(
+            (d) => d.kind === 'scanner' || /scan|hid|barcode/i.test(d.name),
+          )
           if (hasScan && settings.scanner_enabled) setScannerStatus('ok')
         }
-      } else {
-        setUsbList([])
-        // Web: skaner HID — tayyor deb belgilaymiz (test bilan tasdiqlanadi)
-        if (settings.scanner_enabled) setScannerStatus('ok')
+      } else if (settings.scanner_enabled) {
+        setScannerStatus('ok')
       }
 
       const scannerReady = Boolean(settings.scanner_enabled)
@@ -189,6 +315,7 @@ export function DevicesPage() {
           foundPrinter ? `Printer: ${printerName}` : 'Printer yo‘q',
           scannerReady ? 'Skaner HID tayyor' : 'Skaner o‘chirilgan',
           usbDevices.length ? `USB: ${usbDevices.length} ta` : null,
+          agentStatus === 'ok' ? 'Chop xizmati OK' : 'Chop xizmati o‘chiq',
         ]
           .filter(Boolean)
           .join(' · '),
@@ -210,7 +337,9 @@ export function DevicesPage() {
     setError('')
     try {
       const next = await api.updateDeviceSettings({
-        printer_name: patch.printer_name ?? settings.printer_name,
+        printer_name: normalizeWindowsPrinterName(
+          patch.printer_name ?? settings.printer_name,
+        ),
         printer_connection: patch.printer_connection ?? settings.printer_connection,
         paper_width_mm: patch.paper_width_mm ?? settings.paper_width_mm,
         auto_print: patch.auto_print ?? settings.auto_print,
@@ -231,56 +360,83 @@ export function DevicesPage() {
 
   const testPrint = async () => {
     if (!settings) return
+    const printerName = normalizeWindowsPrinterName(settings.printer_name)
     setTestingPrint(true)
     setError('')
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-      @page { size: ${settings.paper_width_mm}mm 80mm; margin: 0; }
-      body { font-family: Consolas, monospace; font-size: 12px; width: ${settings.paper_width_mm - 4}mm; margin: 0 auto; padding: 3mm; }
-      h1 { font-size: 14px; text-align: center; margin: 4px 0; }
-      p { margin: 2px 0; text-align: center; }
-      hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
-    </style></head><body>
-      <h1>SINOV CHEKI</h1>
-      <p>${settings.printer_name}</p>
-      <hr>
-      <p>Uskunalar moduli — test</p>
-      <p>${new Date().toLocaleString('uz-UZ')}</p>
-      <hr>
-      <p>OK</p>
-    </body></html>`
+    setOk('Chop…')
+    await startPrintService().catch(() => null)
+    await refreshAgentStatus()
+
+    const now = new Date().toLocaleString('uz-UZ', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    const ticket: ReceiptTicketData = {
+      check_label: 'Chek #TEST',
+      datetime: now,
+      shop_name: 'POS ISLOM MARKET',
+      seller_name: '',
+      customer_line: null,
+      logo_url: null,
+      logo_width_percent: 40,
+      header_extra: ["Istiqbol ko'chasi 27", 'Tel: +99893511100'],
+      show_items: true,
+      show_totals: true,
+      status_text: "TO'LANGAN",
+      footer_lines: ['Xaridingiz uchun rahmat!'],
+      total: '7,000',
+      payment_label: 'Naqd pul',
+      payment_method: 'cash',
+      cash_amount: '7,000',
+      card_amount: null,
+      change_amount: null,
+      discount: '5,000',
+      qr_caption: 'QR kodni skaner qilib onlayn bron qiling',
+      qr_image_data_url: null,
+      market_url: null,
+      items: [
+        {
+          name: 'Шоколадли батончик Chocotella, DARK 330 грамм',
+          qty: '1',
+          price: '12,000',
+          total: '12,000',
+        },
+      ],
+    }
+    const preview: ReceiptPreview = {
+      paper_width_mm: settings.paper_width_mm === 58 ? 58 : 80,
+      chars_per_line: 32,
+      line_count: 12,
+      approx_height_mm: 120,
+      lines: [],
+      plain_text: `Chek #TEST\n${now}\nPOS ISLOM MARKET\nJAMI: 7,000`,
+      sample_context: {},
+      ticket,
+    }
 
     try {
-      if (window.electronAPI?.printSilent) {
-        const res = await window.electronAPI.printSilent({
-          html,
-          deviceName: settings.printer_name,
-          paperWidthMm: settings.paper_width_mm,
-        })
-        if (res.ok) {
-          setOk('Sinov cheki yuborildi')
-          setPrinterStatus('ok')
-        } else {
-          setError(res.error || 'Chop xatosi')
-          setPrinterStatus('fail')
+      const res = await printReceipt(preview, {
+        deviceName: printerName,
+        allowDialog: false,
+      })
+      if (res.ok) {
+        setOk(`Sinov cheki yuborildi (${res.detail || printerName})`)
+        setPrinterStatus('ok')
+        setAgentStatus('ok')
+        setAgentDetail(res.detail || `Windows · ${printerName}`)
+        if (settings.printer_name !== printerName) {
+          void save({ printer_name: printerName })
         }
       } else {
-        // Brauzer iframe print
-        const iframe = document.createElement('iframe')
-        iframe.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;border:0'
-        document.body.appendChild(iframe)
-        const doc = iframe.contentDocument
-        if (doc) {
-          doc.open()
-          doc.write(html)
-          doc.close()
-          iframe.contentWindow?.focus()
-          iframe.contentWindow?.print()
-        }
-        setTimeout(() => iframe.remove(), 800)
-        setOk('Chop oynasi ochildi — printerni tanlang')
+        setError(res.detail || 'Chop bo‘lmadi')
+        setPrinterStatus('fail')
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Test chop xatosi')
+      setPrinterStatus('fail')
     } finally {
       setTestingPrint(false)
     }
@@ -290,8 +446,11 @@ export function DevicesPage() {
 
   return (
     <PageShell
-      title="Uskunalar"
-      description="Printer va skanerni tanlash, sinxronlash va test. Pul quti, displey, tarozi — tez kunda."
+      title={t('devices.title', { defaultValue: 'Uskunalar' })}
+      description={t('devices.description', {
+        defaultValue:
+          'Printer va skaner: sozlama, USB sync, sinov cheki. Tarozi, pul quti, mijoz displeyi — tez kunda (placeholder).',
+      })}
     >
       <div className="space-y-4">
         {error ? (
@@ -305,15 +464,35 @@ export function DevicesPage() {
           </div>
         ) : null}
 
+        {agentStatus === 'fail' ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">Chop o‘chiq</p>
+                <p className="mt-1 text-amber-900/90">
+                  <strong>Xprinter XP-365B</strong> uchun bir marta «Yoqish» — o‘rnatish yo‘q,
+                  oyna yo‘q.
+                </p>
+              </div>
+              <Button type="button" disabled={starting} onClick={() => void enablePrint()}>
+                {starting ? 'Yoqilmoqda…' : 'Yoqish'}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+          {agentStatus !== 'ok' ? (
+            <Button type="button" disabled={starting} onClick={() => void enablePrint()}>
+              {starting ? 'Yoqilmoqda…' : 'Yoqish'}
+            </Button>
+          ) : null}
           <Button type="button" disabled={syncing || !settings} onClick={() => void runSync()}>
             <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
             {syncing ? 'Sinxron…' : 'Sinxronlash'}
           </Button>
           <p className="text-xs text-slate-500">
-            {isElectron
-              ? 'Electron: USB va tizim printerlari tekshiriladi'
-              : 'Brauzer: printer nomini tanlang; to‘liq USB uchun Electron tavsiya'}
+            Windows: <strong>Xprinter XP-365B</strong> · 80 mm · oynasiz
           </p>
           {settings?.last_sync_at ? (
             <p className="ml-auto text-[11px] text-slate-400">
@@ -323,38 +502,43 @@ export function DevicesPage() {
         </div>
 
         {!settings ? (
-          <p className="text-sm text-slate-500">Yuklanmoqda…</p>
+          <p className="text-sm text-slate-500">{t('common:loading')}</p>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
-            {/* Printer */}
-            <Box
-              title="Chek printer"
-              actions={<StatusPill status={printerStatus} />}
-            >
+            <Box title="Chek printer" actions={<StatusPill status={printerStatus} />}>
               <div className="mb-3 flex items-start gap-3">
                 <span className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
                   <Printer size={22} />
                 </span>
                 <div className="min-w-0 flex-1 text-sm text-slate-600">
-                  <p>Termal chek (masalan Xprinter XP-365B). USB orqali tizim printeri.</p>
+                  <p>
+                    Windows dagi <strong>Xprinter XP-365B</strong> orqali oynasiz chop. «Yoqish»
+                    — o‘rnatishsiz.
+                  </p>
                 </div>
               </div>
 
               <label className="mb-1 block text-xs font-medium text-slate-600">
-                Printer nomi
+                Printer (Windows)
               </label>
               {printers.length > 0 ? (
                 <select
                   className="mb-3 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-                  value={settings.printer_name}
+                  value={normalizeWindowsPrinterName(settings.printer_name)}
                   onChange={(e) => {
-                    const name = e.target.value
+                    const name = normalizeWindowsPrinterName(e.target.value)
                     setSettings({ ...settings, printer_name: name })
+                    setPrinterStatus('ok')
                     void save({ printer_name: name })
                   }}
                 >
-                  {!printers.some((p) => p.name === settings.printer_name) ? (
-                    <option value={settings.printer_name}>{settings.printer_name}</option>
+                  {!printers.some(
+                    (p) =>
+                      p.name === normalizeWindowsPrinterName(settings.printer_name),
+                  ) && settings.printer_name ? (
+                    <option value={normalizeWindowsPrinterName(settings.printer_name)}>
+                      {normalizeWindowsPrinterName(settings.printer_name)}
+                    </option>
                   ) : null}
                   {printers.map((p) => (
                     <option key={p.name} value={p.name}>
@@ -364,15 +548,18 @@ export function DevicesPage() {
                   ))}
                 </select>
               ) : (
-                <Input
-                  className="mb-3"
-                  value={settings.printer_name}
-                  onChange={(e) =>
-                    setSettings({ ...settings, printer_name: e.target.value })
-                  }
-                  onBlur={() => void save({ printer_name: settings.printer_name })}
-                />
+                <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                  Printer topilmadi. «Yoqish», keyin Sinxronlash.
+                </p>
               )}
+
+              <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-700">Chop holati</span>
+                  <StatusPill status={agentStatus} />
+                </div>
+                <p>{agentDetail || (isElectron ? 'Electron' : 'Windows')}</p>
+              </div>
 
               <div className="mb-3 flex flex-wrap gap-2">
                 {[58, 80].map((mm) => (
@@ -417,11 +604,7 @@ export function DevicesPage() {
               </Button>
             </Box>
 
-            {/* Scanner */}
-            <Box
-              title="Shtrix-kod skaner"
-              actions={<StatusPill status={scannerStatus} />}
-            >
+            <Box title="Shtrix-kod skaner" actions={<StatusPill status={scannerStatus} />}>
               <div className="mb-3 flex items-start gap-3">
                 <span className="grid h-11 w-11 place-items-center rounded-xl bg-sky-100 text-sky-700">
                   <ScanBarcode size={22} />
@@ -434,9 +617,7 @@ export function DevicesPage() {
               <Input
                 label="Skaner nomi (ixtiyoriy)"
                 value={settings.scanner_name}
-                onChange={(e) =>
-                  setSettings({ ...settings, scanner_name: e.target.value })
-                }
+                onChange={(e) => setSettings({ ...settings, scanner_name: e.target.value })}
                 onBlur={() => void save({ scanner_name: settings.scanner_name })}
               />
 
@@ -474,9 +655,7 @@ export function DevicesPage() {
                   }}
                 />
                 {lastScan ? (
-                  <p className="mt-2 font-mono text-sm text-emerald-800">
-                    Oxirgi: {lastScan}
-                  </p>
+                  <p className="mt-2 font-mono text-sm text-emerald-800">Oxirgi: {lastScan}</p>
                 ) : null}
                 {scanHistory.length > 1 ? (
                   <ul className="mt-2 space-y-0.5 text-[11px] text-slate-500">
@@ -493,7 +672,6 @@ export function DevicesPage() {
           </div>
         )}
 
-        {/* USB list */}
         {usbList.length > 0 ? (
           <Box title="USB / PnP qurilmalar">
             <ul className="divide-y divide-slate-100 text-sm">
@@ -511,7 +689,6 @@ export function DevicesPage() {
           </Box>
         ) : null}
 
-        {/* Tez kunda */}
         <section className="space-y-2">
           <h2 className="text-sm font-semibold text-slate-700">Tez kunda</h2>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -552,7 +729,7 @@ export function DevicesPage() {
 
         <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
           <CheckCircle2 size={12} />
-          To‘liq USB aniqlash uchun: <code className="rounded bg-slate-100 px-1">npm run electron:dev</code>
+          Xprinter XP-365B · Yoqish → Sinov cheki (o‘rnatish yo‘q)
         </p>
       </div>
     </PageShell>

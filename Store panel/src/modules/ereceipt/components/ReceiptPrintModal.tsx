@@ -30,15 +30,8 @@ export function ReceiptPrintModal({
       const res = await printReceipt(preview)
       if (!res.ok) {
         setStatus(`Chop bo‘lmadi: ${res.detail || 'noma’lum xato'}`)
-      } else if (res.mode === 'backend') {
-        setStatus(`Vertikal chek yuborildi (${res.detail || 'TSPL/RAW'})`)
-      } else if (res.mode === 'electron') {
-        setStatus('Chop yuborildi (desktop, vertikal raster)')
       } else {
-        setStatus(
-          res.detail ||
-            'Chop oynasida: Vertikal (Portrait), masshtab 100%, keyin Pechat.',
-        )
+        setStatus(res.detail || 'Chop yuborildi (Electron silent)')
       }
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Chop xatosi')

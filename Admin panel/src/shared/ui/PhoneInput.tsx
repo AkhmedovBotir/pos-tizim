@@ -74,14 +74,14 @@ export function PhoneInput({
         </span>
       ) : null}
       <div
-        className={`flex items-center overflow-hidden border bg-white transition focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 dark:border-slate-800 dark:bg-slate-900 ${
+        className={`flex items-center overflow-hidden border bg-white transition focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 dark:border-[var(--color-border)] dark:bg-[var(--color-surface-elevated)] ${
           isSmall ? 'rounded-lg text-xs' : 'rounded-xl text-sm'
         } ${error ? 'border-rose-400 dark:border-rose-500' : 'border-slate-200'} ${
-          disabled ? 'opacity-60 cursor-not-allowed bg-slate-50 dark:bg-slate-800' : ''
+          disabled ? 'opacity-60 cursor-not-allowed bg-slate-50 dark:bg-[var(--color-surface-hover)]' : ''
         }`}
       >
         <span
-          className={`inline-flex shrink-0 items-center border-r border-slate-200 bg-slate-50 font-semibold text-slate-700 select-none dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 ${
+          className={`inline-flex shrink-0 items-center border-r border-slate-200 bg-slate-50 font-semibold text-slate-700 select-none dark:border-[var(--color-border)] dark:bg-[var(--color-surface-hover)] dark:text-slate-300 ${
             isSmall ? 'px-2 py-1 text-xs' : 'px-3.5 py-2.5 text-sm'
           }`}
         >

@@ -1,0 +1,18 @@
+{
+  "storePanel": "Savdo paneli",
+  "hotkeys": "Tezkor tugmalar",
+  "hotkeysTitle": "Tezkor tugmalar (?)",
+  "buttons": "Tugmalar",
+  "menu": "Menyu",
+  "groups": {
+    "Operatsion": "Operatsion",
+    "Moliya": "Moliya",
+    "Kengaytirish": "Kengaytirish",
+    "AI": "AI"
+  },
+  "hotkeysModalTitle": "Tezkor tugmalar (Hotkeys)",
+  "hotkeysModalHint": "Klaviaturadan tugmani bosib darhol kerakli modulga o‘ting",
+  "hotkeysSearch": "Modul nomi yoki tugma bo‘yicha qidirish (masalan: F1, Savdo)...",
+  "moduleOpen": "Ochiq",
+  "moduleDenied": "Ruxsat yo‘q"
+}

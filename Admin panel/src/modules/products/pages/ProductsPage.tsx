@@ -7,8 +7,11 @@ import { Button } from '@/shared/ui/Button'
 import { Pagination } from '@/shared/ui/Pagination'
 import { ProductFormModal } from '@/modules/products/components/ProductFormModal'
 import { ProductDeleteModal } from '@/modules/products/components/ProductDeleteModal'
+import { useTranslation } from 'react-i18next'
 
 export function ProductsPage() {
+  const { t } = useTranslation('common')
+
   const [items, setItems] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -88,7 +91,7 @@ export function ProductsPage() {
           </label>
         </div>
 
-        {loading ? <p className="text-sm text-slate-500">Yuklanmoqda...</p> : null}
+        {loading ? <p className="text-sm text-slate-500">{t('common:loading')}</p> : null}
         {error ? <p className="text-sm text-rose-600">{error}</p> : null}
 
         {!loading && !error ? (

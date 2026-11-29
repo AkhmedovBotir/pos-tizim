@@ -1,0 +1,24 @@
+{
+  "module": {
+    "01": "Savdo va Kassa",
+    "02": "Qarz daftari va Nasiya",
+    "03": "Omborxona",
+    "04": "Mahsulotlar katalogi",
+    "05": "Smena boshqaruvi",
+    "06": "Xodimlarga rollar biriktirish",
+    "07": "Hisobotlar va tahlil",
+    "08": "Mijozlar va sodiqlik dasturi",
+    "10": "Moliya va xarajatlar boshqaruvi",
+    "11": "Multi-filial va markaziy boshqaruv",
+    "13": "Ish haqi va KPI hisoblash",
+    "14": "Audit va xavfsizlik",
+    "15": "Elektron chek va xabarnoma",
+    "17": "Kafolat va qaytarishlar",
+    "18": "Kassir motivatsiyasi va reyting",
+    "20": "Oflayn rejim va sinxronlash",
+    "22": "Uskunalar integratsiyasi",
+    "23": "Yetkazib beruvchilar va kuryerlar",
+    "24": "Telegram bot va shaxsiy kabinet",
+    "26": "Bron qilish va oldindan buyurtma"
+  }
+}

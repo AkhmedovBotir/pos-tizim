@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Building2, Puzzle, Users } from 'lucide-react'
 import { PageShell } from '@/shared/ui/PageShell'
 import { Box } from '@/shared/ui/Box'
@@ -27,12 +28,19 @@ const cards = [
 ]
 
 export function DashboardPage() {
+  const { t } = useTranslation('pages')
   const { admin } = useAuth()
+  const name = admin?.name ?? 'Admin'
 
   return (
     <PageShell
-      title={`Salom, ${admin?.name ?? 'Admin'}`}
-      description="Oq + yashil + teal — platforma boshqaruvi."
+      title={t('dashboard.titleGreeting', {
+        name,
+        defaultValue: `Salom, ${name}`,
+      })}
+      description={t('dashboard.description', {
+        defaultValue: 'Oq + yashil + teal — platforma boshqaruvi.',
+      })}
     >
       <div className="grid gap-4 sm:grid-cols-3">
         {cards.map((card) => (

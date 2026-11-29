@@ -1,13 +1,16 @@
 {
   "title": "POS Tizimi — modullarni ishlab chiqish ketma-ketligi",
   "principle": "Avval asos (mahsulot, ombor, smena, kassa), keyin moliya/mijoz, so‘ng kengaytirish va AI",
-  "updated": "2026-10-26",
+  "updated": "2026-11-09",
   "summary": {
-    "total_modules": 30,
-    "done_count": 19,
-    "remaining_count": 11,
-    "done_ids": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "13", "14", "15", "17", "18", "20", "23", "26"],
-    "remaining_ids": ["12", "16", "19", "21", "22", "24", "25", "27", "28", "29", "30"]
+    "total_modules": 27,
+    "done_count": 18,
+    "partial_count": 2,
+    "remaining_count": 7,
+    "done_ids": ["01", "02", "03", "04", "05", "06", "07", "08", "10", "11", "13", "14", "17", "18", "20", "23", "24", "26"],
+    "partial_ids": ["15", "22"],
+    "remaining_ids": ["16", "19", "25", "27", "28", "29", "30"],
+    "retired_ids": ["09", "12", "21"]
   },
   "platform_done": [
     "Admin panel (admin CRUD, rollar)",
@@ -63,12 +66,6 @@
       "name": "Mijozlar va sodiqlik dasturi",
       "path": "/customers",
       "note": "Ball earn/redeem, sozlamalar, CRM profil; kassada mijoz + ball"
-    },
-    {
-      "id": "09",
-      "name": "Ta’minot va buyurtmalarni rejalashtirish",
-      "path": "/supply",
-      "note": "Takliflar (past qoldiq + savdo), buyurtma draft→ordered→received"
     },
     {
       "id": "10",
@@ -128,7 +125,7 @@
       "id": "26",
       "name": "Bron qilish va oldindan buyurtma",
       "path": "/reservations",
-      "note": "Zakalat, ombor hold, fulfill→savdo; ochiq market /m/:slug + /market sozlamalar"
+      "note": "Zakalat, ombor hold, fulfill→savdo"
     }
   ],
   "next_to_build": {
@@ -137,7 +134,7 @@
     "name": "Muddatli to‘lov va bo‘lib to‘lash",
     "phase": 3,
     "depends_on": ["01", "02"],
-    "note": "BNPL integratsiya"
+    "note": "Uzum Nasiya / Alif Nasiya BNPL integratsiya — store UI yo‘q, admin: Rejada"
   },
   "remaining": [
     {
@@ -149,8 +146,8 @@
           "order": 1,
           "id": "16",
           "name": "Muddatli to‘lov va bo‘lib to‘lash",
-          "path": "/modules/16",
-          "why": "BNPL integratsiya",
+          "path": null,
+          "why": "Uzum Nasiya, Alif Nasiya va boshqa muddatli to‘lov gateway",
           "depends_on": ["01", "02"],
           "status": "pending"
         }
@@ -159,13 +156,13 @@
     {
       "phase": 4,
       "name": "Kengaytirish va infrastruktura",
-      "goal": "Qurilma, oflayn, e-commerce, mobil",
+      "goal": "Qurilma, oflayn",
       "modules": [
         {
           "order": 2,
           "id": "19",
           "name": "Shtrix-kod generator va etiketka",
-          "path": "/modules/19",
+          "path": null,
           "why": "Katalogga bog‘liq chop etish",
           "depends_on": ["04"],
           "status": "pending"
@@ -189,31 +186,13 @@
           "status": "done"
         },
         {
-          "order": 5,
-          "id": "21",
-          "name": "Mobil kassa va inkassatsiya",
-          "path": "/modules/21",
-          "why": "Planshet / telefon POS",
-          "depends_on": ["01", "22"],
-          "status": "pending"
-        },
-        {
-          "order": 6,
-          "id": "12",
-          "name": "E-commerce va onlayn integratsiya",
-          "path": "/modules/12",
-          "why": "Sayt / bot sync",
-          "depends_on": ["04", "03", "11"],
-          "status": "pending"
-        },
-        {
           "order": 7,
           "id": "24",
           "name": "Telegram bot va shaxsiy kabinet",
-          "path": "/modules/24",
-          "why": "Mijoz o‘zi tekshiradi",
+          "path": "/telegram",
+          "why": "Webhook/polling, chek, nasiya, buyurtma ishlaydi",
           "depends_on": ["08", "02", "15"],
-          "status": "pending"
+          "status": "done"
         }
       ]
     },
@@ -235,8 +214,8 @@
           "order": 9,
           "id": "25",
           "name": "Narxlarni dinamik boshqarish",
-          "path": "/modules/25",
-          "why": "Sekin sotiladiganlarga chegirma",
+          "path": null,
+          "why": "Dinamik narx qoidalari / engine",
           "depends_on": ["04", "03", "01"],
           "status": "pending"
         }
@@ -251,8 +230,8 @@
           "order": 11,
           "id": "27",
           "name": "AI savdo va talabni bashorat qilish",
-          "path": "/modules/27",
-          "why": "Yetarli tarixiy savdo kerak",
+          "path": null,
+          "why": "Yetarli tarixiy savdo + model",
           "depends_on": ["01", "03", "07"],
           "status": "pending"
         },
@@ -260,8 +239,8 @@
           "order": 12,
           "id": "28",
           "name": "AI shaxsiy tavsiyalar va cross-selling",
-          "path": "/modules/28",
-          "why": "Kassada tavsiya",
+          "path": null,
+          "why": "Kassada tavsiya engine",
           "depends_on": ["01", "08"],
           "status": "pending"
         },
@@ -269,8 +248,8 @@
           "order": 13,
           "id": "29",
           "name": "AI dinamik aqlli narx belgilash",
-          "path": "/modules/29",
-          "why": "25 + AI",
+          "path": null,
+          "why": "25 + AI pricing",
           "depends_on": ["25", "27"],
           "status": "pending"
         },
@@ -278,13 +257,13 @@
           "order": 14,
           "id": "30",
           "name": "AI mijozlar oqimi va savdo tahlili",
-          "path": "/modules/30",
-          "why": "Eng oxirgi optimallashtirish",
+          "path": null,
+          "why": "Sensor + analytics",
           "depends_on": ["01", "07"],
           "status": "pending"
         }
       ]
     }
   ],
-  "note": "30 moduldan 19 tayyor; 22 (Uskunalar) qisman. Keyingi — 19 (etiketka) yoki 16 (BNPL)."
+  "note": "27 modul. Pending: 16,19,25,27–30. Partial: 15,22. 24 Telegram done (webhook/polling, chek, nasiya, buyurtma). Retired: 09,12,21. 18 done + 2 partial + 7 pending. 2026-11-09."
 }
